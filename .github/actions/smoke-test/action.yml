@@ -63,7 +63,6 @@ runs:
           -e MQTT_BROKER=vitals-publisher \
           -e MQTT_PORT=1883 \
           -e MQTT_TOPIC_VITALS=medtech/vitals/latest \
-          -e QT_QPA_PLATFORM=offscreen \
           ${{ inputs.image }}
 
     - name: Wait for clinician-ui to be healthy

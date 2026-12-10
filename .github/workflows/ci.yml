@@ -10,64 +10,50 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: bash .github/scripts/install_deps.sh
-
-      - name: Check code formatting (clang-format)
-        run: bash .github/scripts/check_format.sh
-
-      - name: Generate compile commands for clang-tidy
-        run: bash .github/scripts/gen_compile_commands.sh
-
-      - name: Static analysis (clang-tidy)
-        run: bash .github/scripts/clang_tidy.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "paho-mqtt>=1.6,<3" "jsonschema>=4" black flake8 mypy
+      - run: black --check clinician_ui tests
+      - run: flake8 clinician_ui tests --max-line-length=110
+      - run: mypy clinician_ui --ignore-missing-imports
 
   test:
     name: Unit Tests
     runs-on: ubuntu-latest
     needs: lint
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: bash .github/scripts/install_deps_with_lcov.sh
-
-      - name: Configure (coverage build)
-        run: bash .github/scripts/configure_coverage.sh
-
-      - name: Build
-        run: bash .github/scripts/build.sh
-
-      - name: Run unit tests
-        run: bash .github/scripts/run_tests.sh
-
-      - name: Generate coverage report
-        run: bash .github/scripts/gen_coverage.sh
-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "jsonschema>=4" pytest pytest-cov
+      # 1.6.1 is what meta-medtech ships on the device image; 2.x is current upstream.
+      - name: Tests on paho-mqtt 1.6.1 (device image)
+        run: pip install "paho-mqtt==1.6.1" && pytest --cov=clinician_ui --cov-fail-under=80
+      - name: Tests on paho-mqtt 2.x
+        run: pip install "paho-mqtt>=2,<3" && pytest --cov=clinician_ui --cov-report=xml --cov-fail-under=80
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
         with:
-          files: ./build/coverage.info
+          files: ./coverage.xml
           fail_ci_if_error: false
 
   security:
     name: Security Scan
     runs-on: ubuntu-latest
     needs: lint
-
     steps:
       - uses: actions/checkout@v4
-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Check for hardcoded secrets
         run: bash .github/scripts/check_secrets.sh
-
-      - name: Check CMake for unsafe shell invocations
-        run: bash .github/scripts/check_cmake_shell.sh
+      - name: Static security analysis (bandit)
+        run: pip install bandit && bandit -q -r clinician_ui -ll
 
   smoke-test:
     name: Smoke Test (local image)

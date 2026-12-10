@@ -1,6 +1,6 @@
 # CLAUDE.md: medtech-clinician-ui
 
-C++17 / Qt6 QML bedside UI using libmosquitto. Runs headless with `QT_QPA_PLATFORM=offscreen` in CI and QEMU.
+Python bedside dashboard: paho-mqtt subscriber, jsonschema contract validation, stdlib HTTP server pushing state to a static page over Server-Sent Events. Serves on port 8080 on the device; no GUI toolkit.
 
 ## Git, branch, commit and PR rules
 
@@ -22,13 +22,12 @@ These rules apply to every branch, commit, PR description and review comment in 
 ## Verify before opening a PR
 
 ```bash
-bash .github/scripts/check_format.sh
-bash .github/scripts/gen_compile_commands.sh && bash .github/scripts/clang_tidy.sh
-bash .github/scripts/configure_coverage.sh && bash .github/scripts/build.sh
-bash .github/scripts/run_tests.sh
+bash tools/check_ci.sh   # black, flake8, mypy, secrets, bandit, pytest --cov-fail-under=80
 ```
 
 ## Repo notes
 
-- MQTT callbacks run on the libmosquitto thread; marshal to the Qt main thread with `Qt::QueuedConnection`.
+- paho callbacks run on the network thread; `DashboardState` is the only shared state and is lock-protected. Keep transport and rendering code out of it (a Stage 2 LVGL front end reuses it).
+- Tests must pass on paho-mqtt 1.6.1 (shipped by meta-medtech) and 2.x.
+- Keep the platform E2E log markers stable: `Payload received on '<topic>'`, `UIModel: vitals applied to data model`, `UI model updated`.
 - `DATA_STALE_TIMEOUT_MS` must exceed the publisher interval in every deployment.

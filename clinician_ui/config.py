@@ -10,7 +10,7 @@ from typing import Mapping, Optional
 
 INSTALLED_PIN = Path("/usr/share/medtech/contracts/contract-pin.json")
 INSTALLED_SCHEMA = Path("/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json")
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_PIN = REPO_ROOT / "contracts" / "contract-pin.json"
 LOCAL_SCHEMA = REPO_ROOT / "contracts" / "schemas" / "vitals" / "vitals.schema.json"
 

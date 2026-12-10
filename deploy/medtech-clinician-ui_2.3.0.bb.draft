@@ -23,11 +23,11 @@ SYSTEMD_SERVICE:${PN} = "medtech-clinician-ui.service"
 
 do_install() {
     install -d ${D}/opt/medtech/clinician-ui/clinician_ui/static
-    install -m 0644 ${S}/web/clinician_ui/*.py ${D}/opt/medtech/clinician-ui/clinician_ui/
-    install -m 0644 ${S}/web/clinician_ui/static/* ${D}/opt/medtech/clinician-ui/clinician_ui/static/
+    install -m 0644 ${S}/clinician_ui/*.py ${D}/opt/medtech/clinician-ui/clinician_ui/
+    install -m 0644 ${S}/clinician_ui/static/* ${D}/opt/medtech/clinician-ui/clinician_ui/static/
     install -d ${D}${sysconfdir}/medtech ${D}${systemd_system_unitdir}
-    install -m 0644 ${S}/web/deploy/clinician-ui.env ${D}${sysconfdir}/medtech/clinician-ui.env
-    install -m 0644 ${S}/web/deploy/medtech-clinician-ui.service ${D}${systemd_system_unitdir}/
+    install -m 0644 ${S}/deploy/clinician-ui.env ${D}${sysconfdir}/medtech/clinician-ui.env
+    install -m 0644 ${S}/deploy/medtech-clinician-ui.service ${D}${systemd_system_unitdir}/
 }
 
 FILES:${PN} = "/opt/medtech/clinician-ui ${sysconfdir}/medtech/clinician-ui.env \
