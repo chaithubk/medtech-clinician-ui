@@ -1,0 +1,81 @@
+"""Runtime settings, read from the environment (same variable names as the Qt build)."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Mapping, Optional
+
+INSTALLED_PIN = Path("/usr/share/medtech/contracts/contract-pin.json")
+INSTALLED_SCHEMA = Path("/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LOCAL_PIN = REPO_ROOT / "contracts" / "contract-pin.json"
+LOCAL_SCHEMA = REPO_ROOT / "contracts" / "schemas" / "vitals" / "vitals.schema.json"
+
+
+def _int(env: Mapping[str, str], key: str, default: int) -> int:
+    try:
+        return int(env.get(key, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _first_existing(*paths: Optional[Path]) -> Optional[Path]:
+    for path in paths:
+        if path is not None and path.is_file():
+            return path
+    return None
+
+
+def resolve_schema_path(env: Mapping[str, str]) -> Path:
+    """MEDTECH_VITALS_SCHEMA wins, then the pin's runtime/vendored paths, then defaults."""
+    explicit = env.get("MEDTECH_VITALS_SCHEMA")
+    if explicit:
+        return Path(explicit)
+
+    pin_path = Path(env["MEDTECH_CONTRACT_PIN"]) if env.get("MEDTECH_CONTRACT_PIN") else None
+    pin = _first_existing(pin_path, INSTALLED_PIN, LOCAL_PIN)
+    candidates: list[Optional[Path]] = []
+    if pin is not None:
+        try:
+            consumer = json.loads(pin.read_text()).get("consumer", {})
+        except (OSError, ValueError):
+            consumer = {}
+        for key in ("runtime_schema_path", "vendored_schema_path"):
+            value = consumer.get(key)
+            if value:
+                path = Path(value)
+                candidates.append(path if path.is_absolute() else REPO_ROOT / path)
+    found = _first_existing(*candidates, LOCAL_SCHEMA, INSTALLED_SCHEMA)
+    return found if found is not None else INSTALLED_SCHEMA
+
+
+@dataclass(frozen=True)
+class Settings:
+    mqtt_broker: str
+    mqtt_port: int
+    mqtt_topic_vitals: str
+    mqtt_qos: int
+    status_interval_ms: int
+    stale_timeout_ms: int
+    schema_path: Path
+    http_bind: str
+    http_port: int
+
+    @classmethod
+    def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Settings":
+        env = os.environ if env is None else env
+        return cls(
+            mqtt_broker=env.get("MQTT_BROKER", "localhost"),
+            mqtt_port=_int(env, "MQTT_PORT", 1883),
+            mqtt_topic_vitals=env.get("MQTT_TOPIC_VITALS", "medtech/vitals/latest"),
+            mqtt_qos=_int(env, "MQTT_QOS", 1),
+            status_interval_ms=_int(env, "STATUS_UPDATE_INTERVAL_MS", 1000),
+            stale_timeout_ms=_int(env, "DATA_STALE_TIMEOUT_MS", 5000),
+            schema_path=resolve_schema_path(env),
+            # Loopback by default; deployments opt in to LAN exposure explicitly.
+            http_bind=env.get("UI_HTTP_BIND", "127.0.0.1"),
+            http_port=_int(env, "UI_HTTP_PORT", 8080),
+        )

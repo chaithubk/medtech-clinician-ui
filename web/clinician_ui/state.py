@@ -1,0 +1,152 @@
+"""Display-agnostic dashboard state. Any front end (web page now, LVGL later) renders snapshots."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional
+
+log = logging.getLogger("clinician_ui.state")
+
+CONNECTING = "Connecting..."
+CONNECTED = "Connected"
+STALE = "Stale Data"
+NO_DATA = "No Data"
+TELEMETRY_ERROR = "Telemetry Error"
+
+Listener = Callable[[Dict[str, Any]], None]
+
+
+def _num(value: Any, digits: int) -> str:
+    return f"{float(value):.{digits}f}"
+
+
+class DashboardState:
+    """Thread-safe state machine mirroring the Qt UIModel/DashboardWindow behaviour.
+
+    Staleness is measured from local receive time on a monotonic clock, so publisher clock
+    skew cannot mark live data stale. The Qt build compared payload timestamps to a hardcoded
+    5 s instead of DATA_STALE_TIMEOUT_MS.
+    """
+
+    def __init__(self, stale_timeout_ms: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self._lock = threading.Lock()
+        self._listeners: List[Listener] = []
+        self._clock = clock
+        self._stale_timeout_s = stale_timeout_ms / 1000.0
+        self._status = CONNECTING
+        self._vitals: Optional[Dict[str, Any]] = None
+        self._received_at: Optional[float] = None
+        self._global_error = ""
+        self._failed = False
+        self._seq = 0
+
+    # ── subscriptions ────────────────────────────────────────────────────
+    def subscribe(self, listener: Listener) -> None:
+        with self._lock:
+            self._listeners.append(listener)
+
+    def unsubscribe(self, listener: Listener) -> None:
+        with self._lock:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+    # ── transitions ──────────────────────────────────────────────────────
+    @property
+    def contract_failed(self) -> bool:
+        return self._failed
+
+    def on_connected(self) -> None:
+        self._mutate(lambda: self._set_status(CONNECTED), guard_failed=True)
+
+    def on_disconnected(self) -> None:
+        self._mutate(lambda: self._set_status(CONNECTING), guard_failed=True)
+
+    def on_vitals(self, vitals: Dict[str, Any]) -> None:
+        def apply() -> bool:
+            self._vitals = vitals
+            self._received_at = self._clock()
+            log.info("UIModel: vitals applied to data model (timestamp=%s)", vitals.get("timestamp"))
+            if self._status in (STALE, NO_DATA, CONNECTING):
+                self._status = CONNECTED
+            return True
+
+        self._mutate(apply, guard_failed=True)
+
+    def fail_closed(self, reason: str) -> None:
+        def apply() -> bool:
+            log.error("Hard-failing vitals stream: %s", reason)
+            self._failed = True
+            self._status = TELEMETRY_ERROR
+            self._global_error = f"Telemetry error: {reason}"
+            return True
+
+        self._mutate(apply, guard_failed=True)
+
+    def tick(self) -> None:
+        """Periodic stale check; call every STATUS_UPDATE_INTERVAL_MS."""
+
+        def apply() -> bool:
+            if self._received_at is None or self._status not in (CONNECTED, NO_DATA):
+                return False
+            if self._clock() - self._received_at > self._stale_timeout_s:
+                log.warning("Vital data is stale (>%.0f s without update)", self._stale_timeout_s)
+                self._status = STALE
+                return True
+            return False
+
+        self._mutate(apply, guard_failed=True)
+
+    # ── rendering ────────────────────────────────────────────────────────
+    def snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            return self._snapshot_locked()
+
+    def _snapshot_locked(self) -> Dict[str, Any]:
+        v = self._vitals
+        age_s = None if self._received_at is None else int(self._clock() - self._received_at)
+        snap: Dict[str, Any] = {
+            "seq": self._seq,
+            "status": self._status,
+            "global_error": self._global_error,
+            "age_s": age_s,
+            "vitals": None,
+        }
+        if v is not None:
+            snap["vitals"] = {
+                "hr": _num(v["hr"], 0),
+                "bp": f"{_num(v['bp_sys'], 0)}/{_num(v['bp_dia'], 0)}",
+                "o2": _num(v["o2_sat"], 0),
+                "temp": _num(v["temperature"], 1),
+                "rr": _num(v["respiratory_rate"], 0),
+                "quality": v.get("quality", ""),
+                "sepsis_stage": v.get("sepsis_stage", ""),
+                "sirs": v.get("sirs_score"),
+                "qsofa": v.get("qsofa_score"),
+                "scenario": v.get("scenario", ""),
+                "timestamp": v.get("timestamp"),
+            }
+        return snap
+
+    # ── internals ────────────────────────────────────────────────────────
+    def _set_status(self, status: str) -> bool:
+        if self._status == status:
+            return False
+        self._status = status
+        return True
+
+    def _mutate(self, fn: Callable[[], bool], guard_failed: bool) -> None:
+        with self._lock:
+            if guard_failed and self._failed:
+                return
+            if not fn():
+                return
+            self._seq += 1
+            snap = self._snapshot_locked()
+            listeners = list(self._listeners)
+        for listener in listeners:
+            try:
+                listener(snap)
+            except Exception:  # a broken client must never stop the data path
+                log.exception("State listener failed")

@@ -1,0 +1,24 @@
+[project]
+name = "medtech-clinician-ui-web"
+version = "0.1.0"
+description = "Qt-free clinician dashboard: MQTT subscriber with HTTP/SSE web front end"
+requires-python = ">=3.10"
+# Matches what the device image already ships for vitals-publisher (paho 1.6.1, jsonschema).
+dependencies = ["paho-mqtt>=1.6,<3", "jsonschema>=4"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "black", "flake8", "mypy", "bandit"]
+
+[tool.black]
+line-length = 110
+target-version = ["py310"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+omit = ["clinician_ui/__main__.py"]
+
+[tool.setuptools.package-data]
+clinician_ui = ["static/*"]

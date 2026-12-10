@@ -63,3 +63,10 @@ Testing/
 
 # Ignore screenshots
 *.png
+
+# Python (web/ prototype)
+__pycache__/
+*.pyc
+.coverage
+.pytest_cache/
+.mypy_cache/
