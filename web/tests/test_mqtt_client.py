@@ -1,0 +1,73 @@
+import json
+import logging
+from types import SimpleNamespace
+from unittest import mock
+
+from clinician_ui.config import Settings
+from clinician_ui.mqtt_client import VitalsSubscriber
+from clinician_ui.state import CONNECTED, CONNECTING, TELEMETRY_ERROR, DashboardState
+
+
+def make(contract, clock):
+    st = DashboardState(25000, clock=clock)
+    sub = VitalsSubscriber(Settings.from_env({"MQTT_BROKER": "broker.test"}), contract, st)
+    sub._client = mock.MagicMock()
+    return sub, st
+
+
+def test_start_uses_env_broker(contract, clock):
+    sub, _ = make(contract, clock)
+    sub.start()
+    sub._client.connect_async.assert_called_once_with("broker.test", 1883, keepalive=60)
+    sub._client.loop_start.assert_called_once()
+    sub.stop()
+    sub._client.loop_stop.assert_called_once()
+
+
+def test_connect_subscribes_only(contract, clock):
+    sub, st = make(contract, clock)
+    client = mock.MagicMock()
+    sub._on_connect(client, None, {}, 0)
+    client.subscribe.assert_called_once_with("medtech/vitals/latest", qos=1)
+    client.publish.assert_not_called()
+    assert st.snapshot()["status"] == CONNECTED
+
+
+def test_refused_connect_does_not_subscribe(contract, clock):
+    sub, _ = make(contract, clock)
+    client = mock.MagicMock()
+    sub._on_connect(client, None, {}, 5)
+    client.subscribe.assert_not_called()
+
+
+def test_disconnect_sets_connecting(contract, clock):
+    sub, st = make(contract, clock)
+    sub._on_connect(mock.MagicMock(), None, {}, 0)
+    sub._on_disconnect(None, None, 1)
+    assert st.snapshot()["status"] == CONNECTING
+
+
+def test_message_emits_platform_log_markers(contract, clock, raw, caplog):
+    sub, st = make(contract, clock)
+    caplog.set_level(logging.INFO)
+    sub._on_message(None, None, SimpleNamespace(topic="medtech/vitals/latest", payload=raw))
+    text = caplog.text
+    for marker in (
+        "Payload received on 'medtech/vitals/latest'",
+        "UIModel: vitals applied to data model",
+        "UI model updated",
+    ):
+        assert marker in text
+    assert st.snapshot()["vitals"]["hr"] == "112"
+
+
+def test_contract_violation_fails_closed_and_stops_processing(contract, clock, vitals, raw):
+    sub, st = make(contract, clock)
+    vitals["o2_sat"] = 250
+    sub._on_message(None, None, SimpleNamespace(topic="t", payload=json.dumps(vitals).encode()))
+    assert st.snapshot()["status"] == TELEMETRY_ERROR
+    sub._on_message(None, None, SimpleNamespace(topic="t", payload=raw))
+    assert st.snapshot()["vitals"] is None
+    client = mock.MagicMock()
+    sub._on_connect(client, None, {}, 0)
+    client.subscribe.assert_not_called()

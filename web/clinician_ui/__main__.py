@@ -1,0 +1,73 @@
+"""Entry point: python3 -m clinician_ui"""
+
+from __future__ import annotations
+
+import logging
+import os
+import signal
+import sys
+import threading
+import time
+from types import FrameType
+from typing import Optional
+
+from .config import Settings
+from .contract import ContractError, VitalsContract
+from .mqtt_client import VitalsSubscriber
+from .server import DashboardServer
+from .state import DashboardState
+
+log = logging.getLogger("clinician_ui")
+
+
+def main() -> int:
+    logging.basicConfig(
+        level=os.environ.get("LOGLEVEL", "INFO").upper(),
+        format="[%(asctime)s] [%(levelname)s] %(message)s",
+        stream=sys.stdout,
+    )
+    started = time.monotonic()
+    settings = Settings.from_env()
+    log.info("Starting MedTech Clinician UI (web) — broker %s:%d", settings.mqtt_broker, settings.mqtt_port)
+
+    state = DashboardState(settings.stale_timeout_ms)
+    server = DashboardServer((settings.http_bind, settings.http_port), state)
+    threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
+    log.info("Dashboard serving on http://%s:%d", settings.http_bind, settings.http_port)
+
+    subscriber: Optional[VitalsSubscriber] = None
+    try:
+        contract = VitalsContract(settings.schema_path)
+        log.info("Loaded vitals schema from %s", settings.schema_path)
+        subscriber = VitalsSubscriber(settings, contract, state)
+        subscriber.start()
+    except ContractError as exc:
+        state.fail_closed(str(exc))
+    log.info("Startup complete in %.0f ms", (time.monotonic() - started) * 1000)
+
+    stop = threading.Event()
+
+    def on_signal(signum: int, _frame: Optional[FrameType]) -> None:
+        log.info("Received signal %d — initiating clean shutdown", signum)
+        stop.set()
+
+    signal.signal(signal.SIGINT, on_signal)
+    signal.signal(signal.SIGTERM, on_signal)
+
+    interval = settings.status_interval_ms / 1000.0
+    ticks = 0
+    while not stop.wait(interval):
+        state.tick()
+        ticks += 1
+        if ticks % 30 == 0:
+            snap = state.snapshot()
+            log.info("Dashboard running — status: %s, last update: %ss ago", snap["status"], snap["age_s"])
+
+    if subscriber is not None:
+        subscriber.stop()
+    server.shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

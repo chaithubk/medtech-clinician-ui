@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MedTech Clinician Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <div id="error" class="banner" hidden></div>
+    <h1 id="status" class="status bad">Connecting...</h1>
+    <section class="cards">
+      <div class="card"><span class="name">HR</span><span class="value" id="hr">--</span><span class="units">bpm</span></div>
+      <div class="card"><span class="name">BP</span><span class="value" id="bp">--</span><span class="units">mmHg</span></div>
+      <div class="card"><span class="name">O2</span><span class="value" id="o2">--</span><span class="units">%</span></div>
+      <div class="card"><span class="name">Temp</span><span class="value" id="temp">--</span><span class="units">&deg;C</span></div>
+      <div class="card"><span class="name">RR</span><span class="value" id="rr">--</span><span class="units">br/min</span></div>
+    </section>
+    <section class="footer">
+      <span>Quality: <b id="quality">--</b></span>
+      <span>Sepsis stage: <b id="sepsis">--</b> (SIRS <b id="sirs">-</b>/4, qSOFA <b id="qsofa">-</b>/3)</span>
+      <span>Last update: <b id="age">--</b></span>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
