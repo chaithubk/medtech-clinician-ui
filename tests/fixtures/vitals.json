@@ -1,0 +1,23 @@
+{
+  "version": "2.1.1",
+  "patient_id": "SIM-0001",
+  "scenario": "healthy",
+  "scenario_stage": "healthy",
+  "timestamp": 1765382400000,
+  "hr": 72.0,
+  "bp_sys": 118.0,
+  "bp_dia": 76.0,
+  "o2_sat": 98.0,
+  "temperature": 36.8,
+  "respiratory_rate": 14.0,
+  "wbc": 7.2,
+  "lactate": 1.0,
+  "creatinine": 0.9,
+  "altered_mentation": false,
+  "sirs_score": 0,
+  "qsofa_score": 0,
+  "sepsis_stage": "none",
+  "sepsis_onset_ts": null,
+  "quality": "good",
+  "source": "synthetic-simulator"
+}

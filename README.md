@@ -1,80 +1,45 @@
 # MedTech Clinician UI
 
-A Qt6/QML real-time clinician dashboard that displays patient vital signs received over MQTT.
+Bedside clinician dashboard. A Python service subscribes to `medtech/vitals/latest`, validates
+every payload against the pinned telemetry contract, and pushes display state to a static web
+page over Server-Sent Events. No GUI toolkit, no compile step: on the device image it needs only
+`python3`, `python3-paho-mqtt` and `python3-jsonschema`.
 
----
-
-## Prerequisites
-
-- [Docker](https://www.docker.com/) or [VS Code Dev Containers](https://code.visualstudio.com/docs/devcontainers/containers) extension
-
----
-
-## Getting Started (Dev Container — Recommended)
-
-1. Open this repository in VS Code.
-2. When prompted, click **Reopen in Container** (or run `Dev Containers: Reopen in Container` from the command palette).
-3. The container will build and install all dependencies automatically (Qt6, QML modules, mosquitto, Xvfb, etc.).
-
-### Build
-
-```sh
-cmake -S . -B build && cmake --build build -j$(nproc)
+```
+mosquitto ──► clinician_ui.mqtt_client ──► contract (jsonschema, fail closed)
+                                         └► state.DashboardState ──► server (/api/events SSE) ──► browser
+                                                                └──► (Stage 2) LVGL panel on DRM
 ```
 
-Or use the CMake Tools extension — it will configure automatically on container open.
+`state.DashboardState` holds no transport or rendering code, so a local-panel front end for the
+i.MX8MP (LVGL on DRM) can consume the same snapshots.
 
----
+## Run locally
 
-## Running the Dashboard Locally (with UI)
-
-The dashboard uses a virtual X display (Xvfb) to render the Qt/QML UI inside the headless container. This lets you take screenshots or forward the display via X11.
-
-### 1. Start the virtual display and broker
-
-```sh
-# Start virtual X display (skip if already running)
-pgrep Xvfb > /dev/null || Xvfb :99 -screen 0 1280x800x24 &
-
-# Start MQTT broker (skip if already running)
-pgrep mosquitto > /dev/null || mosquitto -d
+```bash
+pip install -e '.[dev]'
+mosquitto -d                                    # or point MQTT_BROKER at an existing broker
+MQTT_BROKER=localhost UI_HTTP_BIND=0.0.0.0 python3 -m clinician_ui
+# open http://localhost:8080
 ```
 
-### 2. Run the dashboard
+Send a test reading (any payload that satisfies `contracts/schemas/vitals/vitals.schema.json`):
 
-```sh
-DISPLAY=:99 QT_QPA_PLATFORM=xcb ./build/bin/dashboard &
+```bash
+mosquitto_pub -t medtech/vitals/latest -f tests/fixtures/vitals.json
 ```
 
-You should see in the terminal:
-```
-[INFO] MQTT connected to broker
-[INFO] MQTT connected — subscribing to vitals topic
-```
+On the device (QEMU or i.MX8MP) systemd starts `medtech-clinician-ui.service`, which serves the
+dashboard on port 8080. In QEMU, forward a host port to guest 8080 and open it from the host.
 
-### 3. Send test MQTT vital signs
+## Endpoints
 
-```sh
-mosquitto_pub -h localhost -t "medtech/vitals/latest" \
-  -m "{\"version\":\"2.1.1\",\"patient_id\":\"P001\",\"scenario\":\"healthy\",\
-\"scenario_stage\":\"healthy\",\"timestamp\":$(date +%s%3N),\
-\"hr\":72.5,\"bp_sys\":120.0,\"bp_dia\":80.0,\"o2_sat\":98.5,\
-\"temperature\":36.8,\"respiratory_rate\":14.0,\"wbc\":7.5,\
-\"lactate\":0.8,\"creatinine\":0.9,\"altered_mentation\":false,\
-\"sirs_score\":0,\"qsofa_score\":0,\
-\"sepsis_stage\":\"none\",\"sepsis_onset_ts\":null,\
-\"quality\":\"good\",\"source\":\"test-simulator\"}"
-```
-
-### 4. Take a screenshot to verify the UI
-
-```sh
-DISPLAY=:99 scrot /tmp/dashboard_screenshot.png
-```
-
-Open `dashboard_screenshot.png` in VS Code Explorer to view the rendered dashboard.
-
----
+| Path | Purpose |
+|---|---|
+| `/` | Dashboard page (vanilla JS, works offline) |
+| `/api/state` | Current snapshot as JSON |
+| `/api/events` | Server-Sent Events stream of snapshots, 15 s heartbeat |
+| `/healthz` | Liveness probe used by the container `HEALTHCHECK` |
 
 ## MQTT Payload Contract
 
@@ -147,52 +112,47 @@ mosquitto_pub -h localhost -t "medtech/vitals/latest" \
 
 ---
 
+
 ## Configuration
 
-All settings can be overridden with environment variables:
-
 | Variable | Default | Description |
-|----------|---------|-------------|
+|---|---|---|
 | `MQTT_BROKER` | `localhost` | MQTT broker hostname |
 | `MQTT_PORT` | `1883` | MQTT broker port |
-| `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to |
+| `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to (subscribe only, never publishes) |
 | `MQTT_QOS` | `1` | MQTT QoS level |
-| `MEDTECH_CONTRACT_PIN` | `/usr/share/medtech/contracts/contract-pin.json` | Contract pin metadata file path |
-| `MEDTECH_VITALS_SCHEMA` | Resolved from contract pin metadata (fallback `/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json`) | Runtime vitals schema file path |
-| `DATA_STALE_TIMEOUT_MS` | `5000` | Stale data threshold (ms) |
-| `WINDOW_WIDTH` | `1920` | Dashboard window width |
-| `WINDOW_HEIGHT` | `1080` | Dashboard window height |
+| `STATUS_UPDATE_INTERVAL_MS` | `1000` | Stale-check interval |
+| `DATA_STALE_TIMEOUT_MS` | `5000` | Time without a reading before "Stale Data"; must exceed the publisher interval |
+| `MEDTECH_VITALS_SCHEMA` | from contract pin | Runtime schema path |
+| `MEDTECH_CONTRACT_PIN` | `/usr/share/medtech/contracts/contract-pin.json` | Contract pin used to locate the schema |
+| `UI_HTTP_BIND` | `127.0.0.1` | HTTP bind address; deployments set `0.0.0.0` |
+| `UI_HTTP_PORT` | `8080` | HTTP port |
+| `LOGLEVEL` | `INFO` | Python log level |
 
-Example — connect to an external broker:
-```sh
-MQTT_BROKER=192.168.1.100 DISPLAY=:99 QT_QPA_PLATFORM=xcb ./build/bin/dashboard &
+## Behaviour
+
+| State | Trigger |
+|---|---|
+| `Connecting...` | Startup, or broker connection lost (paho reconnects with 1–30 s backoff) |
+| `Connected` | Broker connected and subscribed, or a reading arrived after `Stale Data` |
+| `Stale Data` | No reading for `DATA_STALE_TIMEOUT_MS`, measured on a monotonic receive clock |
+| `Telemetry Error` | Schema or JSON violation. Latched: processing stops and the red banner stays until restart |
+
+## Checks
+
+```bash
+bash tools/check_ci.sh   # black, flake8, mypy, secrets, bandit, pytest (80% coverage gate)
 ```
 
----
+CI runs the tests on paho-mqtt 1.6.1 (the device image) and 2.x, then builds the container and
+runs `.github/actions/smoke-test` against a live `medtech-vitals-publisher`.
 
-## Running Tests
-
-```sh
-cd build && ctest --output-on-failure
-```
-
-Or run the test binary directly:
-```sh
-./build/bin/test_mqtt_client
-```
-
----
-
-## Project Structure
+## Project structure
 
 ```
-.devcontainer/   Dev container config (Dockerfile + devcontainer.json)
-qml/             QML UI files (Dashboard, VitalCard, AlarmPanel)
-src/
-  main.cpp
-  models/        VitalReading, UIModel
-  mqtt/          MQTTClient, payload parser
-  ui/            DashboardWindow, VitalRenderer
-  utils/         Logger, Config
-tests/           Unit tests
+clinician_ui/          service package (config, contract, state, mqtt_client, server, static/)
+tests/                 pytest suite
+contracts/             vendored vitals schema and contract pin (do not hand-edit)
+deploy/                systemd unit, env file and a reference Yocto recipe
+Dockerfile             runtime image published to GHCR by release.yml
 ```
