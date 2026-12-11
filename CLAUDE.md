@@ -1,6 +1,6 @@
 # CLAUDE.md: medtech-clinician-ui
 
-Python bedside dashboard: paho-mqtt subscriber, jsonschema contract validation, stdlib HTTP server pushing state to a static page over Server-Sent Events. Serves on port 8080 on the device; no GUI toolkit.
+Python bedside dashboard: paho-mqtt subscriber, fastjsonschema contract validation, stdlib HTTP server pushing state to a static page over Server-Sent Events. Serves on port 8080 on the device; no GUI toolkit.
 
 ## Git, branch, commit and PR rules
 

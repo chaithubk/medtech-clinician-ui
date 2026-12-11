@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install "paho-mqtt>=1.6,<3" "jsonschema>=4" black flake8 mypy
+      - run: pip install "paho-mqtt>=1.6,<3" "fastjsonschema>=2.18,<3" black flake8 mypy
       - run: black --check clinician_ui tests
       - run: flake8 clinician_ui tests --max-line-length=110
       - run: mypy clinician_ui --ignore-missing-imports
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install "jsonschema>=4" pytest pytest-cov
+      - run: pip install "fastjsonschema>=2.18,<3" "jsonschema>=4" pytest pytest-cov
       # 1.6.1 is what meta-medtech ships on the device image; 2.x is current upstream.
       - name: Tests on paho-mqtt 1.6.1 (device image)
         run: pip install "paho-mqtt==1.6.1" && pytest --cov=clinician_ui --cov-fail-under=80

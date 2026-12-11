@@ -3,10 +3,10 @@
 Bedside clinician dashboard. A Python service subscribes to `medtech/vitals/latest`, validates
 every payload against the pinned telemetry contract, and pushes display state to a static web
 page over Server-Sent Events. No GUI toolkit, no compile step: on the device image it needs only
-`python3`, `python3-paho-mqtt` and `python3-jsonschema`.
+`python3`, `python3-paho-mqtt` and `python3-fastjsonschema`.
 
 ```
-mosquitto ──► clinician_ui.mqtt_client ──► contract (jsonschema, fail closed)
+mosquitto ──► clinician_ui.mqtt_client ──► contract (fastjsonschema, fail closed)
                                          └► state.DashboardState ──► server (/api/events SSE) ──► browser
                                                                 └──► (Stage 2) LVGL panel on DRM
 ```

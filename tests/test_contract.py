@@ -43,3 +43,38 @@ def test_schema_without_properties_fails(tmp_path):
     bad.write_text('{"type": "object"}')
     with pytest.raises(ContractError, match="lacks"):
         VitalsContract(bad)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda v: None,
+        lambda v: v.pop("hr"),
+        lambda v: v.update(o2_sat=101),
+        lambda v: v.update(scenario="unknown"),
+        lambda v: v.update(version="2.1"),
+        lambda v: v.update(extra_field=1),
+        lambda v: v.update(sirs_score=1.5),
+        lambda v: v.update(sepsis_onset_ts="soon"),
+        lambda v: v.update(hr="72"),
+        lambda v: v.update(timestamp=None),
+    ],
+)
+def test_matches_reference_validator(contract, vitals, mutate):
+    """fastjsonschema (device) and jsonschema Draft7Validator (reference) agree."""
+    jsonschema = pytest.importorskip("jsonschema")
+    mutate(vitals)
+    schema = json.loads(contract.schema_path.read_text())
+    reference_ok = jsonschema.Draft7Validator(schema).is_valid(vitals)
+    try:
+        contract.parse(json.dumps(vitals))
+        device_ok = True
+    except ContractError:
+        device_ok = False
+    assert device_ok == reference_ok
+
+
+def test_violation_message_names_field(contract, vitals):
+    vitals["o2_sat"] = 101
+    with pytest.raises(ContractError, match="at o2_sat"):
+        contract.parse(json.dumps(vitals))
