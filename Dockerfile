@@ -1,6 +1,6 @@
 FROM python:3.11-slim
 WORKDIR /opt/medtech/clinician-ui
-RUN pip install --no-cache-dir "paho-mqtt>=1.6,<2" "jsonschema>=4"
+RUN pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3"
 COPY clinician_ui ./clinician_ui
 COPY contracts/contract-pin.json /usr/share/medtech/contracts/contract-pin.json
 COPY contracts/schemas/vitals/vitals.schema.json /usr/share/medtech/contracts/schemas/vitals/vitals.schema.json

@@ -7,8 +7,8 @@ name = "medtech-clinician-ui-web"
 version = "0.1.0"
 description = "Clinician dashboard: MQTT subscriber with HTTP/SSE web front end"
 requires-python = ">=3.10"
-# Matches what the device image already ships for vitals-publisher (paho 1.6.1, jsonschema).
-dependencies = ["paho-mqtt>=1.6,<3", "jsonschema>=4"]
+# Matches what the device image ships for vitals-publisher (paho 1.6.1, fastjsonschema).
+dependencies = ["paho-mqtt>=1.6,<3", "fastjsonschema>=2.18,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "black", "flake8", "mypy", "bandit"]

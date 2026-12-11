@@ -1,4 +1,8 @@
-"""Vitals contract validation against the vendored JSON Schema (fail closed)."""
+"""Vitals contract validation against the vendored JSON Schema (fail closed).
+
+Uses fastjsonschema (pure Python, draft-04/06/07). jsonschema >= 4.18 pulls
+rpds-py (Rust), which forces a Rust toolchain build into the device image.
+"""
 
 from __future__ import annotations
 
@@ -6,8 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict
 
-from jsonschema import Draft7Validator
-from jsonschema.exceptions import SchemaError
+import fastjsonschema
 
 
 class ContractError(ValueError):
@@ -19,12 +22,11 @@ class VitalsContract:
         self.schema_path = schema_path
         try:
             schema = json.loads(Path(schema_path).read_text())
-            Draft7Validator.check_schema(schema)
-        except (OSError, ValueError, SchemaError) as exc:
+            self._validate = fastjsonschema.compile(schema)
+        except (OSError, ValueError, fastjsonschema.JsonSchemaDefinitionException) as exc:
             raise ContractError(f"Cannot load vitals schema from {schema_path}: {exc}") from exc
         if not isinstance(schema.get("required"), list) or not isinstance(schema.get("properties"), dict):
             raise ContractError(f"Schema {schema_path} lacks 'required'/'properties'")
-        self._validator = Draft7Validator(schema)
 
     def parse(self, raw: bytes | str) -> Dict[str, Any]:
         try:
@@ -33,10 +35,12 @@ class VitalsContract:
             raise ContractError(f"Payload is not valid JSON: {exc}") from exc
         if not isinstance(payload, dict):
             raise ContractError("Payload is not a JSON object")
-        error = next(iter(sorted(self._validator.iter_errors(payload), key=lambda e: list(e.path))), None)
-        if error is not None:
-            where = "/".join(str(p) for p in error.path) or "<root>"
+        try:
+            self._validate(payload)
+        except fastjsonschema.JsonSchemaValueException as exc:
+            # exc.path starts with the root name ("data"); drop it.
+            where = "/".join(str(p) for p in exc.path[1:]) or "<root>"
             raise ContractError(
-                f"Contract violation at {where}: {error.message} (schema: {self.schema_path})"
-            )
+                f"Contract violation at {where}: {exc.message} (schema: {self.schema_path})"
+            ) from exc
         return payload
