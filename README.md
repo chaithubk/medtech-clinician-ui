@@ -154,5 +154,6 @@ clinician_ui/          service package (config, contract, state, mqtt_client, se
 tests/                 pytest suite
 contracts/             vendored vitals schema and contract pin (do not hand-edit)
 deploy/                systemd unit, env file and a reference Yocto recipe
+docs/design/           architecture decision records (ADR-001: Qt → web UI)
 Dockerfile             runtime image published to GHCR by release.yml
 ```
