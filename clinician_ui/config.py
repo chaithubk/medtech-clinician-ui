@@ -13,6 +13,13 @@ INSTALLED_SCHEMA = Path("/usr/share/medtech/contracts/schemas/vitals/vitals.sche
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_PIN = REPO_ROOT / "contracts" / "contract-pin.json"
 LOCAL_SCHEMA = REPO_ROOT / "contracts" / "schemas" / "vitals" / "vitals.schema.json"
+PREDICTION_SCHEMA_DIRS = (
+    Path("/usr/share/medtech/contracts/predictions"),  # device (medtech-system)
+    Path("/usr/share/medtech/contracts/schemas/predictions"),  # container image
+    REPO_ROOT / "contracts" / "schemas" / "predictions",  # checkout
+)
+PREDICTION_SCHEMA = "predictions.schema.json"
+STATUS_SCHEMA = "prediction-status.schema.json"
 
 
 def _int(env: Mapping[str, str], key: str, default: int) -> int:
@@ -52,15 +59,29 @@ def resolve_schema_path(env: Mapping[str, str]) -> Path:
     return found if found is not None else INSTALLED_SCHEMA
 
 
+def resolve_prediction_schema_dir(env: Mapping[str, str]) -> Path:
+    """MEDTECH_PREDICTIONS_SCHEMA_DIR wins, then the first directory holding both schemas."""
+    explicit = env.get("MEDTECH_PREDICTIONS_SCHEMA_DIR")
+    if explicit:
+        return Path(explicit)
+    for directory in PREDICTION_SCHEMA_DIRS:
+        if (directory / PREDICTION_SCHEMA).is_file() and (directory / STATUS_SCHEMA).is_file():
+            return directory
+    return PREDICTION_SCHEMA_DIRS[0]
+
+
 @dataclass(frozen=True)
 class Settings:
     mqtt_broker: str
     mqtt_port: int
     mqtt_topic_vitals: str
+    mqtt_topic_predictions: str
+    mqtt_topic_prediction_status: str
     mqtt_qos: int
     status_interval_ms: int
     stale_timeout_ms: int
     schema_path: Path
+    prediction_schema_dir: Path
     http_bind: str
     http_port: int
 
@@ -71,10 +92,13 @@ class Settings:
             mqtt_broker=env.get("MQTT_BROKER", "localhost"),
             mqtt_port=_int(env, "MQTT_PORT", 1883),
             mqtt_topic_vitals=env.get("MQTT_TOPIC_VITALS", "medtech/vitals/latest"),
+            mqtt_topic_predictions=env.get("MQTT_TOPIC_PREDICTIONS", "medtech/predictions/sepsis"),
+            mqtt_topic_prediction_status=env.get("MQTT_TOPIC_STATUS", "medtech/predictions/status"),
             mqtt_qos=_int(env, "MQTT_QOS", 1),
             status_interval_ms=_int(env, "STATUS_UPDATE_INTERVAL_MS", 1000),
             stale_timeout_ms=_int(env, "DATA_STALE_TIMEOUT_MS", 5000),
             schema_path=resolve_schema_path(env),
+            prediction_schema_dir=resolve_prediction_schema_dir(env),
             # Loopback by default; deployments opt in to LAN exposure explicitly.
             http_bind=env.get("UI_HTTP_BIND", "127.0.0.1"),
             http_port=_int(env, "UI_HTTP_PORT", 8080),

@@ -4,6 +4,7 @@ RUN pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3"
 COPY clinician_ui ./clinician_ui
 COPY contracts/contract-pin.json /usr/share/medtech/contracts/contract-pin.json
 COPY contracts/schemas/vitals/vitals.schema.json /usr/share/medtech/contracts/schemas/vitals/vitals.schema.json
+COPY contracts/schemas/predictions/ /usr/share/medtech/contracts/schemas/predictions/
 ENV UI_HTTP_BIND=0.0.0.0 UI_HTTP_PORT=8080 PYTHONUNBUFFERED=1
 EXPOSE 8080
 USER nobody

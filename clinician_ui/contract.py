@@ -1,4 +1,4 @@
-"""Vitals contract validation against the vendored JSON Schema (fail closed).
+"""Telemetry contract validation against vendored JSON Schemas (fail closed).
 
 Uses fastjsonschema (pure Python, draft-04/06/07). jsonschema >= 4.18 pulls
 rpds-py (Rust), which forces a Rust toolchain build into the device image.
@@ -17,14 +17,18 @@ class ContractError(ValueError):
     """Payload or schema does not satisfy the pinned telemetry contract."""
 
 
-class VitalsContract:
+class SchemaContract:
+    """One payload type validated against one vendored JSON Schema."""
+
+    kind = "telemetry"
+
     def __init__(self, schema_path: Path) -> None:
         self.schema_path = schema_path
         try:
             schema = json.loads(Path(schema_path).read_text())
             self._validate = fastjsonschema.compile(schema)
         except (OSError, ValueError, fastjsonschema.JsonSchemaDefinitionException) as exc:
-            raise ContractError(f"Cannot load vitals schema from {schema_path}: {exc}") from exc
+            raise ContractError(f"Cannot load {self.kind} schema from {schema_path}: {exc}") from exc
         if not isinstance(schema.get("required"), list) or not isinstance(schema.get("properties"), dict):
             raise ContractError(f"Schema {schema_path} lacks 'required'/'properties'")
 
@@ -44,3 +48,15 @@ class VitalsContract:
                 f"Contract violation at {where}: {exc.message} (schema: {self.schema_path})"
             ) from exc
         return payload
+
+
+class VitalsContract(SchemaContract):
+    kind = "vitals"
+
+
+class PredictionContract(SchemaContract):
+    kind = "prediction"
+
+
+class PredictionStatusContract(SchemaContract):
+    kind = "prediction status"

@@ -41,6 +41,11 @@ class DashboardState:
         self._global_error = ""
         self._failed = False
         self._seq = 0
+        # Predictions are advisory: their failures never touch the vitals path.
+        self._prediction: Optional[Dict[str, Any]] = None
+        self._prediction_at: Optional[float] = None
+        self._model_status: Optional[str] = None
+        self._prediction_error = ""
 
     # ── subscriptions ────────────────────────────────────────────────────
     def subscribe(self, listener: Listener) -> None:
@@ -74,6 +79,40 @@ class DashboardState:
 
         self._mutate(apply, guard_failed=True)
 
+    def on_prediction(self, prediction: Dict[str, Any]) -> None:
+        def apply() -> bool:
+            self._prediction = prediction
+            self._prediction_at = self._clock()
+            log.info(
+                "UIModel: prediction applied (risk=%s level=%s)",
+                prediction.get("risk_score"),
+                prediction.get("risk_level"),
+            )
+            return True
+
+        self._mutate(apply, guard_failed=False)
+
+    def on_prediction_status(self, status: Dict[str, Any]) -> None:
+        def apply() -> bool:
+            self._model_status = status.get("status")
+            if self._model_status == "degraded":
+                # Never keep showing a score the edge has stopped standing behind.
+                self._prediction = None
+                self._prediction_at = None
+            return True
+
+        self._mutate(apply, guard_failed=False)
+
+    def predictions_unavailable(self, reason: str) -> None:
+        def apply() -> bool:
+            log.error("Predictions disabled: %s", reason)
+            self._prediction = None
+            self._prediction_at = None
+            self._prediction_error = reason
+            return True
+
+        self._mutate(apply, guard_failed=False)
+
     def fail_closed(self, reason: str) -> None:
         def apply() -> bool:
             log.error("Hard-failing vitals stream: %s", reason)
@@ -98,6 +137,18 @@ class DashboardState:
 
         self._mutate(apply, guard_failed=True)
 
+        def expire_prediction() -> bool:
+            if self._prediction_at is None:
+                return False
+            if self._clock() - self._prediction_at <= self._stale_timeout_s:
+                return False
+            log.warning("Prediction is stale (>%.0f s without update)", self._stale_timeout_s)
+            self._prediction = None
+            self._prediction_at = None
+            return True
+
+        self._mutate(expire_prediction, guard_failed=False)
+
     # ── rendering ────────────────────────────────────────────────────────
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
@@ -112,6 +163,7 @@ class DashboardState:
             "global_error": self._global_error,
             "age_s": age_s,
             "vitals": None,
+            "prediction": self._prediction_snapshot(),
         }
         if v is not None:
             snap["vitals"] = {
@@ -128,6 +180,28 @@ class DashboardState:
                 "timestamp": v.get("timestamp"),
             }
         return snap
+
+    def _prediction_snapshot(self) -> Dict[str, Any]:
+        """Risk is shown only while fresh, contract-valid and not degraded."""
+        reason = ""
+        p = self._prediction
+        if self._prediction_error:
+            reason = self._prediction_error
+        elif self._model_status == "degraded":
+            reason = "Model degraded"
+        elif p is None or self._prediction_at is None:
+            reason = "Awaiting prediction"
+        elif self._clock() - self._prediction_at > self._stale_timeout_s:
+            reason = "Prediction stale"
+        if reason or p is None:
+            return {"available": False, "reason": reason}
+        return {
+            "available": True,
+            "reason": "",
+            "risk": _num(p["risk_score"], 0),
+            "level": p["risk_level"],
+            "timestamp": p.get("timestamp_ms"),
+        }
 
     # ── internals ────────────────────────────────────────────────────────
     def _set_status(self, status: str) -> bool:
