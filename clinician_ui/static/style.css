@@ -10,3 +10,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; display: flex; flex-dir
 .card .value { font-size: 36px; font-variant-numeric: tabular-nums; }
 .footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px; color: #aaa; font-size: 18px; }
 .stale .card .value { color: #888; }
+.prediction { display: flex; justify-content: center; align-items: baseline; gap: 16px; font-size: 20px; }
+.prediction .value { font-size: 36px; font-variant-numeric: tabular-nums; }
+.prediction.low .level { color: #00aa00; } .prediction.moderate .level { color: #ffaa00; }
+.prediction.high .level { color: #ff4444; } .prediction.unavailable { color: #888; }

@@ -43,7 +43,7 @@ dashboard on port 8080. In QEMU, forward a host port to guest 8080 and open it f
 
 ## MQTT Payload Contract
 
-The app subscribes to the topic `medtech/vitals/latest` (configurable via `MQTT_TOPIC_VITALS` env var).
+The app subscribes to `medtech/vitals/latest` (`MQTT_TOPIC_VITALS`), plus `medtech/predictions/sepsis` and `medtech/predictions/status` for the advisory sepsis risk line. Risk is shown only while it is fresh, contract-valid and the edge model is not degraded; a prediction failure never affects the vitals display.
 
 **Contract source of truth:** [chaithubk/medtech-telemetry-contract](https://github.com/chaithubk/medtech-telemetry-contract)  
 **Structured pin metadata:** [`contracts/contract-pin.json`](contracts/contract-pin.json)  
@@ -120,6 +120,9 @@ mosquitto_pub -h localhost -t "medtech/vitals/latest" \
 | `MQTT_BROKER` | `localhost` | MQTT broker hostname |
 | `MQTT_PORT` | `1883` | MQTT broker port |
 | `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to (subscribe only, never publishes) |
+| `MQTT_TOPIC_PREDICTIONS` | `medtech/predictions/sepsis` | Sepsis prediction topic |
+| `MQTT_TOPIC_STATUS` | `medtech/predictions/status` | Retained edge model status topic |
+| `MEDTECH_PREDICTIONS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/predictions`, `/usr/share/medtech/contracts/schemas/predictions`, `contracts/schemas/predictions` | Directory holding the two prediction schemas |
 | `MQTT_QOS` | `1` | MQTT QoS level |
 | `STATUS_UPDATE_INTERVAL_MS` | `1000` | Stale-check interval |
 | `DATA_STALE_TIMEOUT_MS` | `5000` | Time without a reading before "Stale Data"; must exceed the publisher interval |

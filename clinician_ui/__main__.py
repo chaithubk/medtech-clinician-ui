@@ -9,15 +9,30 @@ import sys
 import threading
 import time
 from types import FrameType
-from typing import Optional
+from typing import Optional, Tuple
 
-from .config import Settings
-from .contract import ContractError, VitalsContract
+from .config import PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
+from .contract import ContractError, PredictionContract, PredictionStatusContract, VitalsContract
 from .mqtt_client import VitalsSubscriber
 from .server import DashboardServer
 from .state import DashboardState
 
 log = logging.getLogger("clinician_ui")
+
+
+def _load_prediction_contracts(
+    settings: Settings, state: DashboardState
+) -> Tuple[Optional[PredictionContract], Optional[PredictionStatusContract]]:
+    """Missing prediction schemas disable predictions only; vitals keep running."""
+    directory = settings.prediction_schema_dir
+    try:
+        prediction = PredictionContract(directory / PREDICTION_SCHEMA)
+        status = PredictionStatusContract(directory / STATUS_SCHEMA)
+    except ContractError as exc:
+        state.predictions_unavailable(str(exc))
+        return None, None
+    log.info("Loaded prediction schemas from %s", directory)
+    return prediction, status
 
 
 def main() -> int:
@@ -39,7 +54,8 @@ def main() -> int:
     try:
         contract = VitalsContract(settings.schema_path)
         log.info("Loaded vitals schema from %s", settings.schema_path)
-        subscriber = VitalsSubscriber(settings, contract, state)
+        prediction_contract, status_contract = _load_prediction_contracts(settings, state)
+        subscriber = VitalsSubscriber(settings, contract, state, prediction_contract, status_contract)
         subscriber.start()
     except ContractError as exc:
         state.fail_closed(str(exc))

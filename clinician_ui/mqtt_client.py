@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Optional
 
 import paho.mqtt.client as mqtt
 
 from .config import Settings
-from .contract import ContractError, VitalsContract
+from .contract import ContractError, PredictionContract, PredictionStatusContract, VitalsContract
 from .state import DashboardState
 
 log = logging.getLogger("clinician_ui.mqtt")
@@ -24,10 +24,19 @@ def _new_client() -> mqtt.Client:
 class VitalsSubscriber:
     """Never publishes: edge-analytics and vitals-publisher are the single writers."""
 
-    def __init__(self, settings: Settings, contract: VitalsContract, state: DashboardState) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        contract: VitalsContract,
+        state: DashboardState,
+        prediction_contract: Optional[PredictionContract] = None,
+        status_contract: Optional[PredictionStatusContract] = None,
+    ) -> None:
         self._s = settings
         self._contract = contract
         self._state = state
+        self._prediction_contract = prediction_contract
+        self._status_contract = status_contract
         self._client = _new_client()
         self._client.on_connect = self._on_connect
         self._client.on_disconnect = self._on_disconnect
@@ -52,6 +61,14 @@ class VitalsSubscriber:
             return
         log.info("MQTT connected — subscribing to %s", self._s.mqtt_topic_vitals)
         client.subscribe(self._s.mqtt_topic_vitals, qos=self._s.mqtt_qos)
+        if self._prediction_contract is not None and self._status_contract is not None:
+            log.info(
+                "Subscribing to %s and %s",
+                self._s.mqtt_topic_predictions,
+                self._s.mqtt_topic_prediction_status,
+            )
+            client.subscribe(self._s.mqtt_topic_predictions, qos=self._s.mqtt_qos)
+            client.subscribe(self._s.mqtt_topic_prediction_status, qos=self._s.mqtt_qos)
         self._state.on_connected()
 
     def _on_disconnect(self, _client: Any, _userdata: Any, rc: int) -> None:
@@ -65,6 +82,12 @@ class VitalsSubscriber:
         self.handle_payload(msg.topic, msg.payload)
 
     def handle_payload(self, topic: str, payload: bytes) -> None:
+        if topic == self._s.mqtt_topic_predictions:
+            self._handle_advisory(payload, self._prediction_contract, self._state.on_prediction)
+            return
+        if topic == self._s.mqtt_topic_prediction_status:
+            self._handle_advisory(payload, self._status_contract, self._state.on_prediction_status)
+            return
         try:
             vitals = self._contract.parse(payload)
         except ContractError as exc:
@@ -81,3 +104,13 @@ class VitalsSubscriber:
             snap.get("temp"),
             snap.get("quality"),
         )
+
+    def _handle_advisory(self, payload: bytes, contract: Optional[Any], apply: Any) -> None:
+        """Predictions fail closed on their own; the vitals stream is unaffected."""
+        if contract is None:
+            return
+        try:
+            apply(contract.parse(payload))
+        except ContractError as exc:
+            log.error("Failed to parse %s payload: %s", contract.kind, exc)
+            self._state.predictions_unavailable(f"Prediction contract violation: {exc}")
