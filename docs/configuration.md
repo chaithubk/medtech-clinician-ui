@@ -1,0 +1,32 @@
+# Configuration and behaviour
+
+Moved from the root README.
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `MQTT_BROKER` | `localhost` | MQTT broker hostname |
+| `MQTT_PORT` | `1883` | MQTT broker port |
+| `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to (subscribe only, never publishes) |
+| `MQTT_TOPIC_PREDICTIONS` | `medtech/predictions/sepsis` | Sepsis prediction topic |
+| `MQTT_TOPIC_STATUS` | `medtech/predictions/status` | Retained edge model status topic |
+| `MEDTECH_PREDICTIONS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/predictions`, `/usr/share/medtech/contracts/schemas/predictions`, `contracts/schemas/predictions` | Directory holding the two prediction schemas |
+| `MQTT_QOS` | `1` | MQTT QoS level |
+| `STATUS_UPDATE_INTERVAL_MS` | `1000` | Stale-check interval |
+| `DATA_STALE_TIMEOUT_MS` | `5000` | Time without a reading before "Stale Data"; must exceed the publisher interval |
+| `MEDTECH_VITALS_SCHEMA` | from contract pin | Runtime schema path |
+| `MEDTECH_CONTRACT_PIN` | `/usr/share/medtech/contracts/contract-pin.json` | Contract pin used to locate the schema |
+| `UI_HTTP_BIND` | `127.0.0.1` | HTTP bind address; deployments set `0.0.0.0` |
+| `UI_HTTP_PORT` | `8080` | HTTP port |
+| `LOGLEVEL` | `INFO` | Python log level |
+
+## Behaviour
+
+| State | Trigger |
+|---|---|
+| `Connecting...` | Startup, or broker connection lost (paho reconnects with 1–30 s backoff) |
+| `Connected` | Broker connected and subscribed, or a reading arrived after `Stale Data` |
+| `Stale Data` | No reading for `DATA_STALE_TIMEOUT_MS`, measured on a monotonic receive clock |
+| `Telemetry Error` | Schema or JSON violation. Latched: processing stops and the red banner stays until restart |
+
