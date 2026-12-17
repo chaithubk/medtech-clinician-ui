@@ -31,12 +31,14 @@ schema_path = Path("contracts/schemas/vitals/vitals.schema.json")
 tag = os.environ["TAG"]
 commit = os.environ["COMMIT"]
 
+previous: dict = {}
 previous_tag = ""
 if pin_path.exists():
     try:
         previous = json.loads(pin_path.read_text(encoding="utf-8"))
         previous_tag = str(previous.get("tag") or previous.get("pin", {}).get("tag") or "")
     except json.JSONDecodeError:
+        previous = {}
         previous_tag = ""
 
 classification = "unknown"
@@ -88,6 +90,11 @@ pin = {
         "expected_payload_version": expected_payload_version,
     },
 }
+
+# This script owns the vitals pin only. Carry other contract pins (e.g. "predictions")
+# forward unchanged; they are vendored and bumped separately.
+for key, value in previous.items():
+    pin.setdefault(key, value)
 
 pin_path.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
 write_output("classification", classification)
