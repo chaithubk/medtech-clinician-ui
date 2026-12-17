@@ -7,8 +7,8 @@ Moved from the root README.
 The app subscribes to `medtech/vitals/latest` (`MQTT_TOPIC_VITALS`), plus `medtech/predictions/sepsis` and `medtech/predictions/status` for the advisory sepsis risk line. Risk is shown only while it is fresh, contract-valid and the edge model is not degraded; a prediction failure never affects the vitals display.
 
 **Contract source of truth:** [chaithubk/medtech-telemetry-contract](https://github.com/chaithubk/medtech-telemetry-contract)  
-**Structured pin metadata:** [`contracts/contract-pin.json`](contracts/contract-pin.json)  
-**Copied schema (canonical path):** [`contracts/schemas/vitals/vitals.schema.json`](contracts/schemas/vitals/vitals.schema.json)
+**Structured pin metadata:** [`contracts/contract-pin.json`](../contracts/contract-pin.json)  
+**Copied schema (canonical path):** [`contracts/schemas/vitals/vitals.schema.json`](../contracts/schemas/vitals/vitals.schema.json)
 
 The pin metadata includes canonical orchestration keys used by the platform:
 - `contract_repo`
