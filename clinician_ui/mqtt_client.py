@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 import paho.mqtt.client as mqtt
 
-from .config import Settings
+from .config import Settings, mqtt_credentials
 from .contract import ContractError, PredictionContract, PredictionStatusContract, VitalsContract
 from .state import DashboardState
 
@@ -38,6 +38,9 @@ class VitalsSubscriber:
         self._prediction_contract = prediction_contract
         self._status_contract = status_contract
         self._client = _new_client()
+        creds = mqtt_credentials()
+        if creds:
+            self._client.username_pw_set(*creds)
         self._client.on_connect = self._on_connect
         self._client.on_disconnect = self._on_disconnect
         self._client.on_message = self._on_message
