@@ -1,31 +1,31 @@
 {
   "contract_repo": "chaithubk/medtech-telemetry-contract",
-  "tag": "v2.2.1",
-  "commit_sha": "3d09bd975200d37dc6a10204fbe0df595ca0817e",
+  "tag": "v2.2.2",
+  "commit_sha": "eee3b83a42b87890d3239c7742ceef69ad6ee38f",
   "schema_path": "schemas/vitals/vitals.schema.json",
   "local_schema": "contracts/schemas/vitals/vitals.schema.json",
-  "synced_at_utc": "2026-12-17T04:36:59Z",
+  "synced_at_utc": "2026-12-17T07:25:40Z",
   "contract": "vitals",
   "source": {
     "repository": "https://github.com/chaithubk/medtech-telemetry-contract",
     "schema_path": "schemas/vitals/vitals.schema.json"
   },
   "pin": {
-    "tag": "v2.2.1",
-    "upstream_commit": "3d09bd975200d37dc6a10204fbe0df595ca0817e",
+    "tag": "v2.2.2",
+    "upstream_commit": "eee3b83a42b87890d3239c7742ceef69ad6ee38f",
     "schema_revision": "sha256:98f662edc8a781ad8ed8aef38b64e6b26f3810d33f10b90ce3f50e84b99fd1ba"
   },
   "compatibility": {
-    "classification": "minor",
+    "classification": "patch",
     "breaking": false,
     "source": "semver",
     "change_type": "non-breaking",
-    "notes": "Automated vendored update to v2.2.1."
+    "notes": "Automated vendored update to v2.2.2."
   },
   "consumer": {
     "vendored_schema_path": "contracts/schemas/vitals/vitals.schema.json",
     "runtime_schema_path": "/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json",
-    "expected_payload_version": "2.2.1"
+    "expected_payload_version": "2.2.2"
   },
   "predictions": {
     "tag": "v2.2.0",
