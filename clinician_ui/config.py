@@ -6,7 +6,7 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Tuple
 
 INSTALLED_PIN = Path("/usr/share/medtech/contracts/contract-pin.json")
 INSTALLED_SCHEMA = Path("/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json")
@@ -68,6 +68,24 @@ def resolve_prediction_schema_dir(env: Mapping[str, str]) -> Path:
         if (directory / PREDICTION_SCHEMA).is_file() and (directory / STATUS_SCHEMA).is_file():
             return directory
     return PREDICTION_SCHEMA_DIRS[0]
+
+
+def mqtt_credentials(env: Optional[Mapping[str, str]] = None) -> Optional[Tuple[str, str]]:
+    """Broker credentials from the environment, or None for an anonymous connection.
+
+    MQTT_USERNAME selects the account. The password is read from the file named by
+    MQTT_PASSWORD_FILE (systemd LoadCredential), else MQTT_PASSWORD, so no secret is
+    baked into an image or a repo.
+    """
+    env = os.environ if env is None else env
+    user = env.get("MQTT_USERNAME", "")
+    if not user:
+        return None
+    path = env.get("MQTT_PASSWORD_FILE", "")
+    if path:
+        with open(path, encoding="utf-8") as fh:
+            return user, fh.read().strip()
+    return user, env.get("MQTT_PASSWORD", "")
 
 
 @dataclass(frozen=True)
