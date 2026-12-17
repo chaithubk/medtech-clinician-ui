@@ -1,5 +1,7 @@
 # MedTech Clinician UI
 
+> **Disclaimer.** Educational project for learning and practising systems engineering, built on public standards (IEC 60601-1-8, HL7 FHIR, MQTT, Yocto, PhysioNet 2019, Synthea) with synthetic data only. Not a clinical device.
+
 Bedside clinician dashboard. A Python service subscribes to `medtech/vitals/latest`, validates
 every payload against the pinned telemetry contract, and pushes display state to a static web
 page over Server-Sent Events. No GUI toolkit, no compile step: on the device image it needs only
