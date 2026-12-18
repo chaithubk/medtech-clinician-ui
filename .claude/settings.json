@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash tools/check_ci.sh)",
+      "Bash(pytest:*)"
+    ]
+  }
+}
