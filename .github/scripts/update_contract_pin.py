@@ -91,10 +91,13 @@ pin = {
     },
 }
 
-# This script owns the vitals pin only. Carry other contract pins (e.g. "predictions")
-# forward unchanged; they are vendored and bumped separately.
+# Predictions are vendored from the same tag (see download_vitals_schema.sh): carry the
+# schema map forward but never a tag of its own. One pin, one contract version.
 for key, value in previous.items():
     pin.setdefault(key, value)
+if isinstance(pin.get("predictions"), dict):
+    for stale in ("tag", "commit_sha", "compatibility"):
+        pin["predictions"].pop(stale, None)
 
 pin_path.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
 write_output("classification", classification)
