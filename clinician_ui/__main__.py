@@ -12,6 +12,7 @@ from types import FrameType
 from typing import Optional, Tuple
 
 from .config import PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
+from .config import resolve_pin_versions
 from .contract import ContractError, PredictionContract, PredictionStatusContract, VitalsContract
 from .mqtt_client import VitalsSubscriber
 from .server import DashboardServer
@@ -21,13 +22,13 @@ log = logging.getLogger("clinician_ui")
 
 
 def _load_prediction_contracts(
-    settings: Settings, state: DashboardState
+    settings: Settings, state: DashboardState, pin_version: str
 ) -> Tuple[Optional[PredictionContract], Optional[PredictionStatusContract]]:
     """Missing prediction schemas disable predictions only; vitals keep running."""
     directory = settings.prediction_schema_dir
     try:
-        prediction = PredictionContract(directory / PREDICTION_SCHEMA)
-        status = PredictionStatusContract(directory / STATUS_SCHEMA)
+        prediction = PredictionContract(directory / PREDICTION_SCHEMA, pin_version)
+        status = PredictionStatusContract(directory / STATUS_SCHEMA, pin_version)
     except ContractError as exc:
         state.predictions_unavailable(str(exc))
         return None, None
@@ -52,9 +53,15 @@ def main() -> int:
 
     subscriber: Optional[VitalsSubscriber] = None
     try:
-        contract = VitalsContract(settings.schema_path)
+        try:
+            pins = resolve_pin_versions(os.environ)
+        except (OSError, ValueError) as exc:
+            raise ContractError(f"Cannot resolve pinned contract version: {exc}") from exc
+        contract = VitalsContract(settings.schema_path, pins["vitals"])
         log.info("Loaded vitals schema from %s", settings.schema_path)
-        prediction_contract, status_contract = _load_prediction_contracts(settings, state)
+        prediction_contract, status_contract = _load_prediction_contracts(
+            settings, state, pins["predictions"]
+        )
         subscriber = VitalsSubscriber(settings, contract, state, prediction_contract, status_contract)
         subscriber.start()
     except ContractError as exc:

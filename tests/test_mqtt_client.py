@@ -87,3 +87,20 @@ def test_structural_violation_fails_closed_and_stops_processing(contract, clock,
     client = mock.MagicMock()
     sub._on_connect(client, None, {}, 0)
     client.subscribe.assert_not_called()
+
+
+def test_version_mismatch_is_dropped_without_failing_closed(clock, vitals):
+    from clinician_ui.config import LOCAL_SCHEMA
+    from clinician_ui.contract import VitalsContract
+
+    pinned = VitalsContract(LOCAL_SCHEMA, "3.0.0")
+    sub, st = make(pinned, clock)
+    sub._on_message(
+        None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, version="3.0.0")).encode())
+    )
+    good = st.snapshot()["vitals"]
+    sub._on_message(
+        None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, version="2.9.0")).encode())
+    )
+    assert not st.contract_failed and st.snapshot()["vitals"] == good
+    assert pinned.version_rejections == 1

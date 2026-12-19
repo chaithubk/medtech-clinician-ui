@@ -140,14 +140,14 @@ def test_schema_dir_resolution(tmp_path):
 def test_missing_schemas_disable_predictions_only(tmp_path, clock):
     st = DashboardState(25000, clock=clock)
     settings = Settings.from_env({"MEDTECH_PREDICTIONS_SCHEMA_DIR": str(tmp_path)})
-    assert entry._load_prediction_contracts(settings, st) == (None, None)
+    assert entry._load_prediction_contracts(settings, st, "2.2.0") == (None, None)
     assert "Cannot load prediction schema" in st.snapshot()["prediction"]["reason"]
     assert not st.contract_failed
 
 
 def test_load_prediction_contracts(clock):
     st = DashboardState(25000, clock=clock)
-    prediction, stat = entry._load_prediction_contracts(Settings.from_env({}), st)
+    prediction, stat = entry._load_prediction_contracts(Settings.from_env({}), st, "2.2.0")
     assert isinstance(prediction, PredictionContract)
     assert isinstance(stat, PredictionStatusContract)
     with pytest.raises(ContractError):
