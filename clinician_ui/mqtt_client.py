@@ -8,7 +8,13 @@ from typing import Any, Optional
 import paho.mqtt.client as mqtt
 
 from .config import Settings, mqtt_credentials
-from .contract import ContractError, PredictionContract, PredictionStatusContract, VitalsContract
+from .contract import (
+    ContractError,
+    OutOfRangeError,
+    PredictionContract,
+    PredictionStatusContract,
+    VitalsContract,
+)
 from .state import DashboardState
 
 log = logging.getLogger("clinician_ui.mqtt")
@@ -93,6 +99,11 @@ class VitalsSubscriber:
             return
         try:
             vitals = self._contract.parse(payload)
+        except OutOfRangeError as exc:
+            # ADR 0002: an implausible value is a faulty producer, not a broken contract.
+            # Drop the payload, keep the last valid state; the stale timer still applies.
+            log.warning("Dropped out-of-range vital payload on '%s': %s", topic, exc)
+            return
         except ContractError as exc:
             log.error("Failed to parse vital payload: %s", exc)
             self._state.fail_closed(f"Contract violation on topic '{topic}': {exc}")
