@@ -17,6 +17,14 @@ class ContractError(ValueError):
     """Payload or schema does not satisfy the pinned telemetry contract."""
 
 
+class OutOfRangeError(ContractError):
+    """A value is outside a schema minimum/maximum (ADR 0002 validity limit).
+
+    The payload is well formed but not credible: callers drop it and keep the last
+    valid state instead of treating the stream as broken.
+    """
+
+
 class SchemaContract:
     """One payload type validated against one vendored JSON Schema."""
 
@@ -44,7 +52,8 @@ class SchemaContract:
         except fastjsonschema.JsonSchemaValueException as exc:
             # exc.path starts with the root name ("data"); drop it.
             where = "/".join(str(p) for p in exc.path[1:]) or "<root>"
-            raise ContractError(
+            error_cls = OutOfRangeError if exc.rule in ("minimum", "maximum") else ContractError
+            raise error_cls(
                 f"Contract violation at {where}: {exc.message} (schema: {self.schema_path})"
             ) from exc
         return payload
