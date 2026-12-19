@@ -7,4 +7,13 @@ curl -fsSL \
   "https://raw.githubusercontent.com/chaithubk/medtech-telemetry-contract/${TAG}/schemas/vitals/vitals.schema.json" \
   -o contracts/schemas/vitals/vitals.schema.json
 
+# Predictions ship in the same contract release: vendor them at the same tag so the repo
+# never pins vitals and predictions to different versions.
+mkdir -p contracts/schemas/predictions
+for name in predictions prediction-status; do
+  curl -fsSL \
+    "https://raw.githubusercontent.com/chaithubk/medtech-telemetry-contract/${TAG}/schemas/predictions/${name}.schema.json" \
+    -o "contracts/schemas/predictions/${name}.schema.json"
+done
+
 echo "Downloaded schema for ${TAG}"

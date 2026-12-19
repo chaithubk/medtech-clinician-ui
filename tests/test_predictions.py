@@ -56,7 +56,7 @@ def sub(contract, clock):
 
 def test_pin_records_prediction_contract():
     pin = json.loads(PIN.read_text())["predictions"]
-    assert pin["tag"] == "v2.2.0"
+    assert "tag" not in pin  # one contract pin: predictions follow the top-level tag
     for path in pin["schemas"].values():
         assert (PIN.parents[1] / path).is_file()
 
