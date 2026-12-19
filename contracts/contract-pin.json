@@ -28,16 +28,10 @@
     "expected_payload_version": "3.0.1"
   },
   "predictions": {
-    "tag": "v2.2.0",
-    "commit_sha": "57ff166a87b8a4b4ca10211a38a2aec0c38c2e15",
     "schemas": {
       "medtech/predictions/sepsis": "contracts/schemas/predictions/predictions.schema.json",
       "medtech/predictions/status": "contracts/schemas/predictions/prediction-status.schema.json"
     },
-    "runtime_schema_dir": "/usr/share/medtech/contracts/predictions",
-    "compatibility": {
-      "classification": "minor",
-      "breaking": false
-    }
+    "runtime_schema_dir": "/usr/share/medtech/contracts/predictions"
   }
 }
