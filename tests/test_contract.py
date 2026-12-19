@@ -125,7 +125,9 @@ def test_pin_versions_come_from_the_local_pin():
     from clinician_ui.config import resolve_pin_versions
 
     pins = resolve_pin_versions({})
-    assert pins["vitals"] == "3.0.0" and pins["predictions"].count(".") == 2
+    pin = json.loads((Path(__file__).parent.parent / "contracts" / "contract-pin.json").read_text())
+    assert pins["vitals"] == pin["pin"]["tag"].lstrip("v")
+    assert pins["predictions"].count(".") == 2
 
 
 def test_other_major_is_rejected_and_counted(pinned, vitals):
