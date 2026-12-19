@@ -49,6 +49,13 @@ runs:
       run: |
         python3 .github/scripts/update_contract_pin.py
 
+    - name: Vendor shared version helper (no-op until the tag ships helpers/)
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      shell: bash
+      run: |
+        bash .github/scripts/contract_helper_sync.sh fetch "${{ steps.resolve.outputs.tag }}" clinician_ui/contract_compat.py tests/vectors/version-compat.json
+
     - name: Check for changes
       id: changes
       shell: bash
