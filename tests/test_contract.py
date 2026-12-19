@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -7,6 +8,12 @@ from clinician_ui.contract import ContractError, OutOfRangeError, VitalsContract
 
 def test_valid_payload_parses(contract, raw, vitals):
     assert contract.parse(raw) == vitals
+
+
+def test_smoke_fixture_matches_pinned_contract(contract):
+    # The image smoke test replays this fixture; it must stay valid for the pinned schema.
+    fixture = Path(__file__).parent / "fixtures" / "vitals.json"
+    assert contract.parse(fixture.read_bytes())
 
 
 @pytest.mark.parametrize(
