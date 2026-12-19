@@ -69,6 +69,7 @@ runs:
           --network smoke-net \
           -v "$GITHUB_WORKSPACE/tests/smoke/stub_publisher.py:/smoke/stub_publisher.py:ro" \
           -v "$GITHUB_WORKSPACE/tests/fixtures/vitals.json:/smoke/vitals.json:ro" \
+          -v "$GITHUB_WORKSPACE/contracts/contract-pin.json:/smoke/contract-pin.json:ro" \
           -e MQTT_BROKER=smoke-broker \
           -e PUBLISH_INTERVAL_S=1 \
           --entrypoint python3 \

@@ -2,7 +2,8 @@
 
 Replays tests/fixtures/vitals.json (validated against the vendored contract by
 tests/test_contract.py) on medtech/vitals/latest, so the smoke test depends only on
-this repo's pinned contract and never on another service image.
+this repo's pinned contract and never on another service image. The payload `version` is
+stamped from contracts/contract-pin.json so it follows the pin (ADR 0003).
 """
 
 import json
@@ -14,11 +15,13 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 
 FIXTURE = Path(os.environ.get("VITALS_FIXTURE", "/smoke/vitals.json"))
+PIN = Path(os.environ.get("CONTRACT_PIN", "/smoke/contract-pin.json"))
 TOPIC = os.environ.get("MQTT_TOPIC_VITALS", "medtech/vitals/latest")
 
 
 def main() -> int:
     vitals = json.loads(FIXTURE.read_text())
+    vitals["version"] = json.loads(PIN.read_text())["tag"].lstrip("v")
     client = mqtt.Client(client_id="smoke-stub-publisher")
     client.connect(os.environ["MQTT_BROKER"], int(os.environ.get("MQTT_PORT", "1883")))
     client.loop_start()
