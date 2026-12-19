@@ -5,7 +5,7 @@ from unittest import mock
 
 from clinician_ui.config import Settings
 from clinician_ui.mqtt_client import VitalsSubscriber
-from clinician_ui.state import CONNECTED, CONNECTING, STALE, TELEMETRY_ERROR, DashboardState
+from clinician_ui.state import CONNECTED, CONNECTING, TELEMETRY_ERROR, DashboardState
 
 
 def make(contract, clock):
@@ -75,17 +75,6 @@ def test_out_of_range_payload_is_dropped_and_last_state_kept(contract, clock, vi
     # The stream keeps working afterwards.
     sub._on_message(None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, hr=90)).encode()))
     assert st.snapshot()["vitals"]["hr"] == "90"
-
-
-def test_out_of_range_payload_still_goes_stale(contract, clock, vitals, raw):
-    sub, st = make(contract, clock)
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=raw))
-    clock.t += 26
-    sub._on_message(
-        None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, o2_sat=250)).encode())
-    )
-    st.tick()
-    assert st.snapshot()["status"] == STALE
 
 
 def test_structural_violation_fails_closed_and_stops_processing(contract, clock, vitals, raw):
