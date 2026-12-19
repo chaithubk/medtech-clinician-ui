@@ -13,6 +13,7 @@ from .contract import (
     OutOfRangeError,
     PredictionContract,
     PredictionStatusContract,
+    VersionMismatchError,
     VitalsContract,
 )
 from .state import DashboardState
@@ -99,6 +100,10 @@ class VitalsSubscriber:
             return
         try:
             vitals = self._contract.parse(payload)
+        except VersionMismatchError:
+            # ADR 0003: not a contract violation. The contract already logged and counted it;
+            # keep the last valid state, the stale timer still applies.
+            return
         except OutOfRangeError as exc:
             # ADR 0002: an implausible value is a faulty producer, not a broken contract.
             # Drop the payload, keep the last valid state; the stale timer still applies.
@@ -125,6 +130,8 @@ class VitalsSubscriber:
             return
         try:
             apply(contract.parse(payload))
+        except VersionMismatchError:
+            return  # logged and counted by the contract; keep the last advisory
         except ContractError as exc:
             log.error("Failed to parse %s payload: %s", contract.kind, exc)
             self._state.predictions_unavailable(f"Prediction contract violation: {exc}")

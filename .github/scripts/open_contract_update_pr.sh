@@ -10,7 +10,7 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 git checkout -B "${BRANCH}"
-git add contracts/schemas/vitals/vitals.schema.json contracts/contract-pin.json
+git add contracts/schemas/vitals/vitals.schema.json contracts/contract-pin.json clinician_ui/contract_compat.py tests/vectors/version-compat.json
 
 if git diff --cached --quiet; then
   echo "No staged changes to commit."

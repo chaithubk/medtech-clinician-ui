@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from clinician_ui.contract import ContractError, OutOfRangeError, VitalsContract
+from clinician_ui.config import LOCAL_SCHEMA
+from clinician_ui.contract import ContractError, OutOfRangeError, VersionMismatchError, VitalsContract
 
 
 def test_valid_payload_parses(contract, raw, vitals):
@@ -100,3 +101,47 @@ def test_structural_violation_is_not_out_of_range(contract, vitals, mutate):
     with pytest.raises(ContractError) as info:
         contract.parse(json.dumps(vitals))
     assert not isinstance(info.value, OutOfRangeError)
+
+
+# --- ADR 0003 version rule -------------------------------------------------
+
+VECTORS = json.loads((Path(__file__).parent / "vectors" / "version-compat.json").read_text())
+
+
+@pytest.mark.parametrize("case", VECTORS["cases"], ids=lambda c: repr(c["payload"]))
+def test_version_vectors(case):
+    from clinician_ui.contract_compat import check_version
+
+    assert check_version(case["payload"], VECTORS["pin"]) == case["outcome"]
+
+
+@pytest.fixture
+def pinned(vitals):
+    vitals["version"] = "3.0.0"
+    return VitalsContract(LOCAL_SCHEMA, "3.0.0")
+
+
+def test_pin_versions_come_from_the_local_pin():
+    from clinician_ui.config import resolve_pin_versions
+
+    pins = resolve_pin_versions({})
+    assert pins["vitals"] == "3.0.0" and pins["predictions"].count(".") == 2
+
+
+def test_other_major_is_rejected_and_counted(pinned, vitals):
+    vitals["version"] = "2.9.0"
+    with pytest.raises(VersionMismatchError):
+        pinned.parse(json.dumps(vitals))
+    assert pinned.version_rejections == 1
+
+
+def test_newer_minor_strips_unknown_fields(pinned, vitals):
+    vitals.update(version="3.4.0", new_field=1)
+    assert "new_field" not in pinned.parse(json.dumps(vitals))
+
+
+def test_unknown_field_at_pinned_version_is_a_violation(pinned, vitals):
+    vitals["new_field"] = 1
+    with pytest.raises(ContractError) as exc:
+        pinned.parse(json.dumps(vitals))
+    assert not isinstance(exc.value, VersionMismatchError)

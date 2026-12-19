@@ -6,7 +6,9 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional, Tuple
+from typing import Dict, Mapping, Optional, Tuple
+
+from .contract_compat import pin_version_from_tag
 
 INSTALLED_PIN = Path("/usr/share/medtech/contracts/contract-pin.json")
 INSTALLED_SCHEMA = Path("/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json")
@@ -57,6 +59,21 @@ def resolve_schema_path(env: Mapping[str, str]) -> Path:
                 candidates.append(path if path.is_absolute() else REPO_ROOT / path)
     found = _first_existing(*candidates, LOCAL_SCHEMA, INSTALLED_SCHEMA)
     return found if found is not None else INSTALLED_SCHEMA
+
+
+def resolve_pin_versions(env: Mapping[str, str]) -> Dict[str, str]:
+    """Pinned contract versions ("3.0.0") for vitals and predictions, read from contract-pin.json.
+
+    Raises ValueError if the pin is missing or a tag is not strict MAJOR.MINOR.PATCH.
+    """
+    pin_path = Path(env["MEDTECH_CONTRACT_PIN"]) if env.get("MEDTECH_CONTRACT_PIN") else None
+    pin = _first_existing(pin_path, INSTALLED_PIN, LOCAL_PIN)
+    if pin is None:
+        raise ValueError("contract-pin.json not found")
+    data = json.loads(pin.read_text())
+    tags = {"vitals": data.get("pin", {}).get("tag") or data.get("tag")}
+    tags["predictions"] = data.get("predictions", {}).get("tag") or tags["vitals"]
+    return {kind: pin_version_from_tag(str(tag)) for kind, tag in tags.items()}
 
 
 def resolve_prediction_schema_dir(env: Mapping[str, str]) -> Path:
