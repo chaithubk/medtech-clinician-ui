@@ -1,15 +1,17 @@
 name: Smoke Test clinician-ui
 description: >
-  Start the vitals-publisher sidecar (which bundles its own MQTT broker), connect
-  clinician-ui to it, and assert that the 'UI model updated' log line confirms at
-  least one vitals message was received and parsed end-to-end.
+  Start a Mosquitto broker, replay the contract fixture with a local stub
+  (tests/smoke/stub_publisher.py, using this repo's pinned contract), connect
+  clinician-ui and assert that the 'UI model updated' log line confirms at least
+  one vitals message was received and parsed. No other service's image is pulled;
+  cross-service compatibility is covered by medtech-platform E2E.
 
 inputs:
   image:
     description: Full image reference to test (e.g. medtech-clinician-ui:ci or ghcr.io/org/medtech-clinician-ui:v1.2.3)
     required: true
   registry-token:
-    description: GHCR token used to pull images from GHCR (both the tested image and vitals-publisher); skipped when empty
+    description: GHCR token, only needed when the image under test is a GHCR reference; skipped when empty
     required: false
     default: ''
 
@@ -28,31 +30,17 @@ runs:
       shell: bash
       run: docker network create smoke-net
 
-    - name: Start vitals-publisher
+    - name: Start Mosquitto broker
       shell: bash
       run: |
-        # vitals-publisher bundles its own mosquitto broker on port 1883.
-        # MQTT_BROKER=localhost means the embedded publisher talks to that broker.
-        # clinician-ui will connect to this container by its name on the shared network.
         docker run -d \
-          --name vitals-publisher \
+          --name smoke-broker \
           --network smoke-net \
-          --hostname vitals-publisher \
-          -e MQTT_BROKER=localhost \
-          -e MQTT_PORT=1883 \
-          -e PUBLISH_INTERVAL_S=2 \
-          -e SCENARIO=healthy \
-          -e LOGLEVEL=DEBUG \
-          -e PYTHONUNBUFFERED=1 \
-          ghcr.io/${{ github.repository_owner }}/medtech-vitals-publisher:latest
-
-    - name: Wait for vitals-publisher to be healthy
-      shell: bash
-      run: |
-        timeout 60 sh -c \
-          'until [ "$(docker inspect --format={{.State.Health.Status}} vitals-publisher 2>/dev/null)" = "healthy" ]; \
-           do sleep 2; done'
-        echo "vitals-publisher is healthy"
+          -v "$GITHUB_WORKSPACE/tests/smoke/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
+          eclipse-mosquitto:2
+        timeout 30 sh -c \
+          'until docker exec smoke-broker mosquitto_pub -h localhost -t smoke/ping -m ping 2>/dev/null; do sleep 1; done'
+        echo "Broker is ready"
 
     - name: Start clinician-ui container
       shell: bash
@@ -60,7 +48,7 @@ runs:
         docker run -d \
           --name clinician-ui \
           --network smoke-net \
-          -e MQTT_BROKER=vitals-publisher \
+          -e MQTT_BROKER=smoke-broker \
           -e MQTT_PORT=1883 \
           -e MQTT_TOPIC_VITALS=medtech/vitals/latest \
           ${{ inputs.image }}
@@ -73,6 +61,19 @@ runs:
            do sleep 2; done'
         echo "clinician-ui is healthy"
 
+    - name: Start contract-fixture vitals stub
+      shell: bash
+      run: |
+        docker run -d \
+          --name smoke-stub \
+          --network smoke-net \
+          -v "$GITHUB_WORKSPACE/tests/smoke/stub_publisher.py:/smoke/stub_publisher.py:ro" \
+          -v "$GITHUB_WORKSPACE/tests/fixtures/vitals.json:/smoke/vitals.json:ro" \
+          -e MQTT_BROKER=smoke-broker \
+          -e PUBLISH_INTERVAL_S=1 \
+          --entrypoint python3 \
+          ${{ inputs.image }} /smoke/stub_publisher.py
+
     - name: Assert vitals messages are received and processed
       shell: bash
       run: |
@@ -80,7 +81,7 @@ runs:
         timeout 30 sh -c \
           'until docker logs clinician-ui 2>&1 | grep -q "UI model updated"; \
            do sleep 2; done'
-        echo "clinician-ui received and processed at least one vitals message from vitals-publisher"
+        echo "clinician-ui received and processed at least one vitals message from the contract stub"
 
     - name: Check logs for fatal errors
       shell: bash
@@ -95,8 +96,10 @@ runs:
       if: failure()
       shell: bash
       run: |
-        echo "=== vitals-publisher ==="
-        docker logs vitals-publisher 2>&1 || true
+        echo "=== smoke-stub ==="
+        docker logs smoke-stub 2>&1 || true
+        echo "=== smoke-broker ==="
+        docker logs smoke-broker 2>&1 || true
         echo "=== clinician-ui ==="
         docker logs clinician-ui 2>&1 || true
 
@@ -104,5 +107,5 @@ runs:
       if: always()
       shell: bash
       run: |
-        docker rm -f clinician-ui vitals-publisher 2>/dev/null || true
+        docker rm -f clinician-ui smoke-stub smoke-broker 2>/dev/null || true
         docker network rm smoke-net 2>/dev/null || true
