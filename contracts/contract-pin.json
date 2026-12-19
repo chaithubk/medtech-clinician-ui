@@ -4,7 +4,7 @@
   "commit_sha": "eee3b83a42b87890d3239c7742ceef69ad6ee38f",
   "schema_path": "schemas/vitals/vitals.schema.json",
   "local_schema": "contracts/schemas/vitals/vitals.schema.json",
-  "synced_at_utc": "2026-12-17T07:25:40Z",
+  "synced_at_utc": "2026-12-19T06:57:18Z",
   "contract": "vitals",
   "source": {
     "repository": "https://github.com/chaithubk/medtech-telemetry-contract",
