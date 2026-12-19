@@ -1,31 +1,31 @@
 {
   "contract_repo": "chaithubk/medtech-telemetry-contract",
-  "tag": "v2.2.2",
-  "commit_sha": "eee3b83a42b87890d3239c7742ceef69ad6ee38f",
+  "tag": "v3.0.0",
+  "commit_sha": "fd8b2f97a2b60030fc3c53dcedeb1461acf0c615",
   "schema_path": "schemas/vitals/vitals.schema.json",
   "local_schema": "contracts/schemas/vitals/vitals.schema.json",
-  "synced_at_utc": "2026-12-19T06:57:18Z",
+  "synced_at_utc": "2026-12-19T09:01:20Z",
   "contract": "vitals",
   "source": {
     "repository": "https://github.com/chaithubk/medtech-telemetry-contract",
     "schema_path": "schemas/vitals/vitals.schema.json"
   },
   "pin": {
-    "tag": "v2.2.2",
-    "upstream_commit": "eee3b83a42b87890d3239c7742ceef69ad6ee38f",
-    "schema_revision": "sha256:98f662edc8a781ad8ed8aef38b64e6b26f3810d33f10b90ce3f50e84b99fd1ba"
+    "tag": "v3.0.0",
+    "upstream_commit": "fd8b2f97a2b60030fc3c53dcedeb1461acf0c615",
+    "schema_revision": "sha256:db6176334b998eb9dc6f3841cdec9407e7fd564cb3a69910e5d8fbb946b7e288"
   },
   "compatibility": {
-    "classification": "patch",
-    "breaking": false,
+    "classification": "breaking",
+    "breaking": true,
     "source": "semver",
-    "change_type": "non-breaking",
-    "notes": "Automated vendored update to v2.2.2."
+    "change_type": "breaking",
+    "notes": "Automated vendored update to v3.0.0."
   },
   "consumer": {
     "vendored_schema_path": "contracts/schemas/vitals/vitals.schema.json",
     "runtime_schema_path": "/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json",
-    "expected_payload_version": "2.2.2"
+    "expected_payload_version": "3.0.0"
   },
   "predictions": {
     "tag": "v2.2.0",
