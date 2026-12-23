@@ -41,7 +41,7 @@ dashboard on port 8080. In QEMU, forward a host port to guest 8080 and open it f
 | `/` | Dashboard page (vanilla JS, works offline) |
 | `/api/state` | Current snapshot as JSON |
 | `/api/events` | Server-Sent Events stream of snapshots, 15 s heartbeat |
-| `/healthz` | Liveness probe used by the container `HEALTHCHECK` |
+| `/healthz` | Liveness probe used by the container `HEALTHCHECK`. `ok` is false (HTTP 503) only if the contract could not be loaded; `stream` and `age_s` report whether vitals are arriving |
 
 ## Checks
 

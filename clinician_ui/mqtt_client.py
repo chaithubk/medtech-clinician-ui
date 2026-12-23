@@ -66,9 +66,6 @@ class VitalsSubscriber:
         if rc != 0:
             log.warning("MQTT connect refused rc=%s", rc)
             return
-        if self._state.contract_failed:
-            log.error("MQTT connected but vitals stream is disabled due to contract failure")
-            return
         log.info("MQTT connected — subscribing to %s", self._s.mqtt_topic_vitals)
         client.subscribe(self._s.mqtt_topic_vitals, qos=self._s.mqtt_qos)
         if self._prediction_contract is not None and self._status_contract is not None:
@@ -86,8 +83,6 @@ class VitalsSubscriber:
         self._state.on_disconnected()
 
     def _on_message(self, _client: Any, _userdata: Any, msg: Any) -> None:
-        if self._state.contract_failed:
-            return
         log.info("Payload received on '%s': %d bytes", msg.topic, len(msg.payload))
         self.handle_payload(msg.topic, msg.payload)
 
@@ -111,7 +106,7 @@ class VitalsSubscriber:
             return
         except ContractError as exc:
             log.error("Failed to parse vital payload: %s", exc)
-            self._state.fail_closed(f"Contract violation on topic '{topic}': {exc}")
+            self._state.on_vitals_rejected(f"Contract violation on topic '{topic}': {exc}")
             return
         self._state.on_vitals(vitals)
         snap = self._state.snapshot()["vitals"] or {}
@@ -125,7 +120,7 @@ class VitalsSubscriber:
         )
 
     def _handle_advisory(self, payload: bytes, contract: Optional[Any], apply: Any) -> None:
-        """Predictions fail closed on their own; the vitals stream is unaffected."""
+        """A bad prediction hides the risk until the next valid one; vitals are unaffected."""
         if contract is None:
             return
         try:

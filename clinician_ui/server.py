@@ -49,7 +49,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/events":
             self._sse()
         elif path == "/healthz":
-            self._json({"ok": True})
+            health = self.server.state.health()
+            self._json(health, HTTPStatus.OK if health["ok"] else HTTPStatus.SERVICE_UNAVAILABLE)
         else:
             self._static("index.html" if path == "/" else path.lstrip("/"))
 
@@ -62,9 +63,9 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(length))
         self.end_headers()
 
-    def _json(self, body: Dict[str, Any]) -> None:
+    def _json(self, body: Dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
         data = json.dumps(body).encode()
-        self._headers(HTTPStatus.OK, "application/json", len(data))
+        self._headers(status, "application/json", len(data))
         self.wfile.write(data)
 
     def _static(self, name: str) -> None:

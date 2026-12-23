@@ -40,6 +40,7 @@ class DashboardState:
         self._received_at: Optional[float] = None
         self._global_error = ""
         self._failed = False
+        self._connected_at: Optional[float] = None
         self._seq = 0
         # Predictions are advisory: their failures never touch the vitals path.
         self._prediction: Optional[Dict[str, Any]] = None
@@ -63,7 +64,12 @@ class DashboardState:
         return self._failed
 
     def on_connected(self) -> None:
-        self._mutate(lambda: self._set_status(CONNECTED), guard_failed=True)
+        def apply() -> bool:
+            self._connected_at = self._clock()
+            # A reconnect does not make the reading on screen any fresher.
+            return self._set_status(STALE if self._vitals_expired() else CONNECTED)
+
+        self._mutate(apply, guard_failed=True)
 
     def on_disconnected(self) -> None:
         self._mutate(lambda: self._set_status(CONNECTING), guard_failed=True)
@@ -72,9 +78,26 @@ class DashboardState:
         def apply() -> bool:
             self._vitals = vitals
             self._received_at = self._clock()
+            self._global_error = ""
             log.info("UIModel: vitals applied to data model (timestamp=%s)", vitals.get("timestamp"))
             if self._status in (STALE, NO_DATA, CONNECTING):
                 self._status = CONNECTED
+            return True
+
+        self._mutate(apply, guard_failed=True)
+
+    def on_vitals_rejected(self, reason: str) -> None:
+        """Show why a payload was dropped until the next valid one arrives.
+
+        The last valid vitals stay on screen and the stale timer keeps running, so
+        one bad message cannot hide the patient and a broken producer turns stale.
+        """
+
+        def apply() -> bool:
+            error = f"Telemetry error: {reason}"
+            if self._global_error == error:
+                return False
+            self._global_error = error
             return True
 
         self._mutate(apply, guard_failed=True)
@@ -83,6 +106,7 @@ class DashboardState:
         def apply() -> bool:
             self._prediction = prediction
             self._prediction_at = self._clock()
+            self._prediction_error = ""
             log.info(
                 "UIModel: prediction applied (risk=%s level=%s)",
                 prediction.get("risk_score"),
@@ -105,7 +129,7 @@ class DashboardState:
 
     def predictions_unavailable(self, reason: str) -> None:
         def apply() -> bool:
-            log.error("Predictions disabled: %s", reason)
+            log.error("Predictions unavailable: %s", reason)
             self._prediction = None
             self._prediction_at = None
             self._prediction_error = reason
@@ -114,6 +138,8 @@ class DashboardState:
         self._mutate(apply, guard_failed=False)
 
     def fail_closed(self, reason: str) -> None:
+        """Latch the error state. Only for start-up faults such as an unusable schema."""
+
         def apply() -> bool:
             log.error("Hard-failing vitals stream: %s", reason)
             self._failed = True
@@ -127,9 +153,14 @@ class DashboardState:
         """Periodic stale check; call every STATUS_UPDATE_INTERVAL_MS."""
 
         def apply() -> bool:
-            if self._received_at is None or self._status not in (CONNECTED, NO_DATA):
+            if self._status != CONNECTED:
                 return False
-            if self._clock() - self._received_at > self._stale_timeout_s:
+            if self._received_at is None:
+                if self._connected_at is None or self._clock() - self._connected_at <= self._stale_timeout_s:
+                    return False
+                log.warning("No vital data for %.0f s since connecting", self._stale_timeout_s)
+                return self._set_status(NO_DATA)
+            if self._vitals_expired():
                 log.warning("Vital data is stale (>%.0f s without update)", self._stale_timeout_s)
                 self._status = STALE
                 return True
@@ -162,11 +193,13 @@ class DashboardState:
             "status": self._status,
             "global_error": self._global_error,
             "age_s": age_s,
+            "stale_after_s": self._stale_timeout_s,
             "vitals": None,
             "prediction": self._prediction_snapshot(),
         }
         if v is not None:
             snap["vitals"] = {
+                "patient_id": v["patient_id"],
                 "hr": _num(v["hr"], 0),
                 "bp": f"{_num(v['bp_sys'], 0)}/{_num(v['bp_dia'], 0)}",
                 "o2": _num(v["o2_sat"], 0),
@@ -182,7 +215,7 @@ class DashboardState:
         return snap
 
     def _prediction_snapshot(self) -> Dict[str, Any]:
-        """Risk is shown only while fresh, contract-valid and not degraded."""
+        """Risk is shown only while fresh, contract-valid, not degraded and for the shown patient."""
         reason = ""
         p = self._prediction
         if self._prediction_error:
@@ -193,17 +226,35 @@ class DashboardState:
             reason = "Awaiting prediction"
         elif self._clock() - self._prediction_at > self._stale_timeout_s:
             reason = "Prediction stale"
-        if reason or p is None:
+        elif self._vitals is None:
+            reason = "Awaiting vitals"
+        elif p["patient_id"] != self._vitals["patient_id"]:
+            reason = "Awaiting prediction for this patient"
+        if reason or p is None or self._prediction_at is None:
             return {"available": False, "reason": reason}
         return {
             "available": True,
             "reason": "",
             "risk": _num(p["risk_score"], 0),
             "level": p["risk_level"],
+            "age_s": int(self._clock() - self._prediction_at),
             "timestamp": p.get("timestamp_ms"),
         }
 
+    def health(self) -> Dict[str, Any]:
+        """``ok`` is about this process; ``stream`` says whether data is flowing.
+
+        Only a latched start-up fault is unhealthy. A missing broker or publisher is
+        not cured by restarting the UI, so it must not fail the liveness probe.
+        """
+        with self._lock:
+            snap = self._snapshot_locked()
+            return {"ok": not self._failed, "stream": snap["status"], "age_s": snap["age_s"]}
+
     # ── internals ────────────────────────────────────────────────────────
+    def _vitals_expired(self) -> bool:
+        return self._received_at is not None and self._clock() - self._received_at > self._stale_timeout_s
+
     def _set_status(self, status: str) -> bool:
         if self._status == status:
             return False

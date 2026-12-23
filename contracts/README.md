@@ -38,8 +38,8 @@ At startup the UI loads that file and validates every incoming payload.
 
 - If the schema file is missing/unreadable, vitals stream enters a persistent
   global telemetry error state (fail closed).
-- If payloads violate schema constraints, vitals stream enters the same
-  persistent global telemetry error state.
+- A payload that violates the schema is dropped and shown as a telemetry error
+  until the next valid payload. It does not stop the stream.
 - Unknown future fields are tolerated when the loaded schema allows them.
 
 ## Update procedure

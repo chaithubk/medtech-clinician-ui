@@ -2,8 +2,26 @@
 "use strict";
 (function () {
   const $ = (id) => document.getElementById(id);
-  const STATUS_CLASS = { "Connected": "ok", "Connecting...": "warn", "Stale Data": "warn" };
-  let ageBase = null, ageAt = 0;
+  const STATUS_CLASS = { "Connected": "ok", "Connecting...": "warn", "Stale Data": "warn", "No Data": "warn" };
+  let last = null, lastAt = 0;
+
+  function receive(s) {
+    last = s; lastAt = performance.now();
+    render(expire(s, 0));
+  }
+
+  // Apply the stale limit here too: a frozen backend keeps the connection open and
+  // sends nothing, so the page cannot rely on being told that its data is old.
+  function expire(s, elapsed) {
+    const old = (age) => age != null && s.stale_after_s != null && age + elapsed > s.stale_after_s;
+    const out = Object.assign({}, s);
+    if (s.age_s != null) out.age_s = s.age_s + elapsed;
+    if (s.status === "Connected" && old(s.age_s)) out.status = "Stale Data";
+    if (s.prediction && s.prediction.available && old(s.prediction.age_s)) {
+      out.prediction = { available: false, reason: "Prediction stale" };
+    }
+    return out;
+  }
 
   function render(s) {
     const status = $("status");
@@ -14,13 +32,13 @@
     err.textContent = s.global_error || "";
     document.body.classList.toggle("stale", s.status !== "Connected");
     const v = s.vitals;
+    $("patient").textContent = v ? v.patient_id || "Unknown" : "--";
     for (const k of ["hr", "bp", "o2", "temp", "rr", "quality"]) $(k).textContent = v ? v[k] : "--";
     $("sepsis").textContent = v ? v.sepsis_stage : "--";
     $("sirs").textContent = v ? v.sirs : "-";
     $("qsofa").textContent = v ? v.qsofa : "-";
     renderPrediction(s.prediction);
-    ageBase = s.age_s; ageAt = performance.now();
-    tickAge();
+    $("age").textContent = s.age_s == null ? "--" : Math.floor(s.age_s) + "s ago";
   }
 
   // Advisory only (not an alarm): risk is shown only while edge vouches for it.
@@ -32,19 +50,19 @@
     $("prediction").className = "prediction " + (ok ? p.level.toLowerCase() : "unavailable");
   }
 
-  function tickAge() {
-    $("age").textContent = ageBase === null ? "--" : Math.floor(ageBase + (performance.now() - ageAt) / 1000) + "s ago";
+  function tick() {
+    if (last) render(expire(last, (performance.now() - lastAt) / 1000));
   }
 
   function connect() {
     const es = new EventSource("/api/events");
-    es.onmessage = (e) => render(JSON.parse(e.data));
+    es.onmessage = (e) => receive(JSON.parse(e.data));
     es.onerror = () => {
       // Fail visible: never leave old numbers looking live if the backend is gone.
-      render({ status: "UI backend unreachable", global_error: "", vitals: null, age_s: null, prediction: null });
+      receive({ status: "UI backend unreachable", global_error: "", vitals: null, age_s: null, prediction: null });
     };
   }
 
-  setInterval(tickAge, 1000);
+  setInterval(tick, 1000);
   connect();
 })();

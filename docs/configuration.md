@@ -27,6 +27,9 @@ Moved from the root README.
 |---|---|
 | `Connecting...` | Startup, or broker connection lost (paho reconnects with 1–30 s backoff) |
 | `Connected` | Broker connected and subscribed, or a reading arrived after `Stale Data` |
-| `Stale Data` | No reading for `DATA_STALE_TIMEOUT_MS`, measured on a monotonic receive clock |
-| `Telemetry Error` | Schema or JSON violation. Latched: processing stops and the red banner stays until restart |
+| `Stale Data` | No reading for `DATA_STALE_TIMEOUT_MS`, measured on a monotonic receive clock. The page applies the same limit itself, so a frozen server also turns stale |
+| `No Data` | Connected, but no valid reading for `DATA_STALE_TIMEOUT_MS` since connecting |
+| `Telemetry Error` | The contract schema or pin cannot be loaded at startup. Latched until restart |
+
+A payload that is not valid JSON or violates the schema is dropped. The last valid reading stays on screen, a red banner gives the reason until the next valid reading, and the stale timer keeps running. A bad prediction hides the sepsis risk the same way.
 

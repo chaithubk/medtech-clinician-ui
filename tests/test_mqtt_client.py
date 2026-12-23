@@ -3,9 +3,11 @@ import logging
 from types import SimpleNamespace
 from unittest import mock
 
+import pytest
+
 from clinician_ui.config import Settings
 from clinician_ui.mqtt_client import VitalsSubscriber
-from clinician_ui.state import CONNECTED, CONNECTING, TELEMETRY_ERROR, DashboardState
+from clinician_ui.state import CONNECTED, CONNECTING, NO_DATA, DashboardState
 
 
 def make(contract, clock):
@@ -77,16 +79,43 @@ def test_out_of_range_payload_is_dropped_and_last_state_kept(contract, clock, vi
     assert st.snapshot()["vitals"]["hr"] == "90"
 
 
-def test_structural_violation_fails_closed_and_stops_processing(contract, clock, vitals, raw):
+@pytest.mark.parametrize(
+    "bad",
+    [b"{not json", b"[]", b"\xff", b'{"version": "2.1.1"}', b'{"hr": NaN}', b'{"hr": -Infinity}'],
+)
+def test_bad_message_is_dropped_and_the_next_valid_one_is_shown(contract, clock, vitals, raw, bad):
     sub, st = make(contract, clock)
-    del vitals["hr"]
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=json.dumps(vitals).encode()))
-    assert st.snapshot()["status"] == TELEMETRY_ERROR
+    sub._on_connect(mock.MagicMock(), None, {}, 0)
     sub._on_message(None, None, SimpleNamespace(topic="t", payload=raw))
-    assert st.snapshot()["vitals"] is None
-    client = mock.MagicMock()
-    sub._on_connect(client, None, {}, 0)
-    client.subscribe.assert_not_called()
+    before = st.snapshot()["vitals"]
+    sub._on_message(None, None, SimpleNamespace(topic="t", payload=bad))
+    snap = st.snapshot()
+    assert snap["global_error"].startswith("Telemetry error: Contract violation")
+    assert snap["vitals"] == before and snap["status"] == CONNECTED
+
+    after = json.dumps(dict(vitals, hr=150)).encode()
+    sub._on_message(None, None, SimpleNamespace(topic="t", payload=after))
+    snap = st.snapshot()
+    assert snap["global_error"] == "" and snap["vitals"]["hr"] == "150"
+
+
+def test_nan_in_an_otherwise_valid_payload_is_rejected(contract, clock, vitals):
+    sub, st = make(contract, clock)
+    payload = json.dumps(dict(vitals, hr=float("nan"))).encode()
+    sub._on_message(None, None, SimpleNamespace(topic="t", payload=payload))
+    snap = st.snapshot()
+    assert snap["vitals"] is None and "non-finite number NaN" in snap["global_error"]
+
+
+def test_only_bad_messages_end_in_no_data(contract, clock):
+    """A producer that never sends a valid payload must not look Connected."""
+    sub, st = make(contract, clock)
+    sub._on_connect(mock.MagicMock(), None, {}, 0)
+    sub._on_message(None, None, SimpleNamespace(topic="t", payload=b"{}"))
+    clock.t += 26
+    st.tick()
+    snap = st.snapshot()
+    assert snap["status"] == NO_DATA and snap["global_error"]
 
 
 def test_version_mismatch_is_dropped_without_failing_closed(clock, vitals):
