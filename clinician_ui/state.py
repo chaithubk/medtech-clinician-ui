@@ -66,7 +66,8 @@ class DashboardState:
     def on_connected(self) -> None:
         def apply() -> bool:
             self._connected_at = self._clock()
-            return self._set_status(CONNECTED)
+            # A reconnect does not make the reading on screen any fresher.
+            return self._set_status(STALE if self._vitals_expired() else CONNECTED)
 
         self._mutate(apply, guard_failed=True)
 
@@ -159,7 +160,7 @@ class DashboardState:
                     return False
                 log.warning("No vital data for %.0f s since connecting", self._stale_timeout_s)
                 return self._set_status(NO_DATA)
-            if self._clock() - self._received_at > self._stale_timeout_s:
+            if self._vitals_expired():
                 log.warning("Vital data is stale (>%.0f s without update)", self._stale_timeout_s)
                 self._status = STALE
                 return True
@@ -192,6 +193,7 @@ class DashboardState:
             "status": self._status,
             "global_error": self._global_error,
             "age_s": age_s,
+            "stale_after_s": self._stale_timeout_s,
             "vitals": None,
             "prediction": self._prediction_snapshot(),
         }
@@ -228,17 +230,31 @@ class DashboardState:
             reason = "Awaiting vitals"
         elif p["patient_id"] != self._vitals["patient_id"]:
             reason = "Awaiting prediction for this patient"
-        if reason or p is None:
+        if reason or p is None or self._prediction_at is None:
             return {"available": False, "reason": reason}
         return {
             "available": True,
             "reason": "",
             "risk": _num(p["risk_score"], 0),
             "level": p["risk_level"],
+            "age_s": int(self._clock() - self._prediction_at),
             "timestamp": p.get("timestamp_ms"),
         }
 
+    def health(self) -> Dict[str, Any]:
+        """``ok`` is about this process; ``stream`` says whether data is flowing.
+
+        Only a latched start-up fault is unhealthy. A missing broker or publisher is
+        not cured by restarting the UI, so it must not fail the liveness probe.
+        """
+        with self._lock:
+            snap = self._snapshot_locked()
+            return {"ok": not self._failed, "stream": snap["status"], "age_s": snap["age_s"]}
+
     # ── internals ────────────────────────────────────────────────────────
+    def _vitals_expired(self) -> bool:
+        return self._received_at is not None and self._clock() - self._received_at > self._stale_timeout_s
+
     def _set_status(self, status: str) -> bool:
         if self._status == status:
             return False

@@ -41,7 +41,26 @@ def test_no_traversal_or_unknown_files(server, path):
 def test_state_and_health(server):
     resp, body = get(server, "/api/state")
     assert resp.status == 200 and json.loads(body)["status"] == "Connecting..."
-    assert json.loads(get(server, "/healthz")[1]) == {"ok": True}
+
+
+def test_healthz_reports_the_stream_but_stays_live_without_one(server, clock, vitals):
+    resp, body = get(server, "/healthz")
+    assert resp.status == 200
+    assert json.loads(body) == {"ok": True, "stream": "Connecting...", "age_s": None}
+    server.state.on_connected()
+    server.state.on_vitals(vitals)
+    clock.t += 26
+    server.state.tick()
+    resp, body = get(server, "/healthz")
+    assert resp.status == 200
+    assert json.loads(body) == {"ok": True, "stream": "Stale Data", "age_s": 26}
+
+
+def test_healthz_fails_when_the_contract_cannot_be_loaded(server):
+    server.state.fail_closed("no schema")
+    resp, body = get(server, "/healthz")
+    assert resp.status == 503
+    assert json.loads(body)["ok"] is False and json.loads(body)["stream"] == "Telemetry Error"
 
 
 def test_sse_pushes_initial_and_updates(server, vitals):

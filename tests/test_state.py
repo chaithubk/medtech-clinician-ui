@@ -53,6 +53,16 @@ def test_stale_uses_configured_timeout_and_recovers(clock, vitals):
     assert st.snapshot()["status"] == CONNECTED
 
 
+def test_reconnect_does_not_make_old_data_look_live(clock, vitals):
+    st = make(clock)
+    st.on_connected()
+    st.on_vitals(vitals)
+    st.on_disconnected()
+    clock.t += 26
+    st.on_connected()
+    assert st.snapshot()["status"] == STALE
+
+
 def test_tick_without_data_is_noop(clock):
     st = make(clock)
     st.tick()

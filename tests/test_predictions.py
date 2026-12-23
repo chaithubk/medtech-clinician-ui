@@ -85,6 +85,7 @@ def test_valid_prediction_is_displayed(sub):
         "reason": "",
         "risk": "78",
         "level": "HIGH",
+        "age_s": 0,
         "timestamp": PREDICTION["timestamp_ms"],
     }
 
