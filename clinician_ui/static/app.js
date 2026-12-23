@@ -14,6 +14,7 @@
     err.textContent = s.global_error || "";
     document.body.classList.toggle("stale", s.status !== "Connected");
     const v = s.vitals;
+    $("patient").textContent = v ? v.patient_id || "Unknown" : "--";
     for (const k of ["hr", "bp", "o2", "temp", "rr", "quality"]) $(k).textContent = v ? v[k] : "--";
     $("sepsis").textContent = v ? v.sepsis_stage : "--";
     $("sirs").textContent = v ? v.sirs : "-";

@@ -19,6 +19,26 @@ def test_vitals_formatting_matches_qt(clock, vitals):
     assert (v["sirs"], v["qsofa"], v["sepsis_stage"]) == (3, 1, "sirs")
 
 
+def _prediction(patient_id):
+    return {"patient_id": patient_id, "risk_score": 3.0, "risk_level": "LOW", "timestamp_ms": 1}
+
+
+def test_risk_is_shown_only_for_the_patient_on_screen(clock, vitals):
+    st = make(clock)
+    st.on_prediction(_prediction("A"))
+    assert st.snapshot()["prediction"] == {"available": False, "reason": "Awaiting vitals"}
+    st.on_vitals(dict(vitals, patient_id="A"))
+    snap = st.snapshot()
+    assert snap["vitals"]["patient_id"] == "A" and snap["prediction"]["risk"] == "3"
+    st.on_vitals(dict(vitals, patient_id="B"))
+    assert st.snapshot()["prediction"] == {
+        "available": False,
+        "reason": "Awaiting prediction for this patient",
+    }
+    st.on_prediction(_prediction("B"))
+    assert st.snapshot()["prediction"]["available"] is True
+
+
 def test_stale_uses_configured_timeout_and_recovers(clock, vitals):
     st = make(clock)
     st.on_connected()

@@ -197,6 +197,7 @@ class DashboardState:
         }
         if v is not None:
             snap["vitals"] = {
+                "patient_id": v["patient_id"],
                 "hr": _num(v["hr"], 0),
                 "bp": f"{_num(v['bp_sys'], 0)}/{_num(v['bp_dia'], 0)}",
                 "o2": _num(v["o2_sat"], 0),
@@ -212,7 +213,7 @@ class DashboardState:
         return snap
 
     def _prediction_snapshot(self) -> Dict[str, Any]:
-        """Risk is shown only while fresh, contract-valid and not degraded."""
+        """Risk is shown only while fresh, contract-valid, not degraded and for the shown patient."""
         reason = ""
         p = self._prediction
         if self._prediction_error:
@@ -223,6 +224,10 @@ class DashboardState:
             reason = "Awaiting prediction"
         elif self._clock() - self._prediction_at > self._stale_timeout_s:
             reason = "Prediction stale"
+        elif self._vitals is None:
+            reason = "Awaiting vitals"
+        elif p["patient_id"] != self._vitals["patient_id"]:
+            reason = "Awaiting prediction for this patient"
         if reason or p is None:
             return {"available": False, "reason": reason}
         return {

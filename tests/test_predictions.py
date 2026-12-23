@@ -41,7 +41,7 @@ def status(value: str) -> bytes:
 
 
 @pytest.fixture
-def sub(contract, clock):
+def sub(contract, clock, vitals):
     st = DashboardState(25000, clock=clock)
     s = VitalsSubscriber(
         Settings.from_env({}),
@@ -51,6 +51,7 @@ def sub(contract, clock):
         PredictionStatusContract(SCHEMA_DIR / STATUS_SCHEMA),
     )
     s._client = mock.MagicMock()
+    st.on_vitals({**vitals, "patient_id": PREDICTION["patient_id"]})
     return s, st
 
 
@@ -106,13 +107,14 @@ def test_stale_prediction_expires_on_tick(sub, clock):
     assert st.snapshot()["prediction"]["reason"] == "Awaiting prediction"
 
 
-def test_contract_violation_hides_prediction_until_the_next_valid_one(sub, raw):
+def test_contract_violation_hides_prediction_until_the_next_valid_one(sub, vitals):
     s, st = sub
     bad = {**PREDICTION, "risk_score": 150}
     s.handle_payload("medtech/predictions/sepsis", json.dumps(bad).encode())
     snap = st.snapshot()
     assert snap["prediction"]["available"] is False
     assert "contract violation" in snap["prediction"]["reason"]
+    raw = json.dumps({**vitals, "patient_id": PREDICTION["patient_id"]}).encode()
     s.handle_payload("medtech/vitals/latest", raw)
     snap = st.snapshot()
     assert snap["vitals"] is not None
