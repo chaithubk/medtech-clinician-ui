@@ -2,7 +2,7 @@
 "use strict";
 (function () {
   const $ = (id) => document.getElementById(id);
-  const STATUS_CLASS = { "Connected": "ok", "Connecting...": "warn", "Stale Data": "warn" };
+  const STATUS_CLASS = { "Connected": "ok", "Connecting...": "warn", "Stale Data": "warn", "No Data": "warn" };
   let ageBase = null, ageAt = 0;
 
   function render(s) {

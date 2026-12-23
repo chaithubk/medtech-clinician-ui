@@ -29,9 +29,10 @@ Runtime schema path resolution:
 **Version rule (ADR 0003):** `clinician_ui/contract_compat.py` (copied unchanged from the contract repo's `helpers/python/`, vectors in `tests/vectors/`) checks `version` against the pin before schema validation. Other MAJOR or a non-`M.N.P` version: the payload is dropped, logged and counted, the last valid state is kept and the stream does not fail closed. Newer MINOR: warning, unknown top-level fields stripped, then validated. At or below the pin an unknown field is still a contract violation. Each release declares its contract in the `org.medtech.contract.version` image label and a `Contract:` release-notes line; a contract MAJOR change is a service MAJOR bump.
 
 The dashboard loads the runtime schema at startup and then validates every
-incoming payload against it. If schema loading fails, or if any payload violates
-the contract, the vitals stream fails closed and a persistent global telemetry
-error banner is shown.
+incoming payload against it. If schema loading fails, the vitals stream fails
+closed and a persistent telemetry error banner is shown. A payload that violates
+the contract is dropped: the banner shows the reason until the next valid payload,
+and the last valid reading turns stale if none arrives.
 
 | Field | Type | Description |
 |-------|------|-------------|

@@ -20,6 +20,11 @@ log = logging.getLogger(__name__)
 LOG_INTERVAL_S = 60.0
 
 
+def _reject_constant(name: str) -> float:
+    """json.loads accepts NaN and Infinity, which are not JSON and pass every range check."""
+    raise ValueError(f"non-finite number {name}")
+
+
 class ContractError(ValueError):
     """Payload or schema does not satisfy the pinned telemetry contract."""
 
@@ -60,7 +65,7 @@ class SchemaContract:
 
     def parse(self, raw: bytes | str) -> Dict[str, Any]:
         try:
-            payload = json.loads(raw)
+            payload = json.loads(raw, parse_constant=_reject_constant)
         except ValueError as exc:
             raise ContractError(f"Payload is not valid JSON: {exc}") from exc
         if not isinstance(payload, dict):

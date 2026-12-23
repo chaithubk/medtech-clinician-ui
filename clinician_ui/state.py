@@ -40,6 +40,7 @@ class DashboardState:
         self._received_at: Optional[float] = None
         self._global_error = ""
         self._failed = False
+        self._connected_at: Optional[float] = None
         self._seq = 0
         # Predictions are advisory: their failures never touch the vitals path.
         self._prediction: Optional[Dict[str, Any]] = None
@@ -63,7 +64,11 @@ class DashboardState:
         return self._failed
 
     def on_connected(self) -> None:
-        self._mutate(lambda: self._set_status(CONNECTED), guard_failed=True)
+        def apply() -> bool:
+            self._connected_at = self._clock()
+            return self._set_status(CONNECTED)
+
+        self._mutate(apply, guard_failed=True)
 
     def on_disconnected(self) -> None:
         self._mutate(lambda: self._set_status(CONNECTING), guard_failed=True)
@@ -72,9 +77,26 @@ class DashboardState:
         def apply() -> bool:
             self._vitals = vitals
             self._received_at = self._clock()
+            self._global_error = ""
             log.info("UIModel: vitals applied to data model (timestamp=%s)", vitals.get("timestamp"))
             if self._status in (STALE, NO_DATA, CONNECTING):
                 self._status = CONNECTED
+            return True
+
+        self._mutate(apply, guard_failed=True)
+
+    def on_vitals_rejected(self, reason: str) -> None:
+        """Show why a payload was dropped until the next valid one arrives.
+
+        The last valid vitals stay on screen and the stale timer keeps running, so
+        one bad message cannot hide the patient and a broken producer turns stale.
+        """
+
+        def apply() -> bool:
+            error = f"Telemetry error: {reason}"
+            if self._global_error == error:
+                return False
+            self._global_error = error
             return True
 
         self._mutate(apply, guard_failed=True)
@@ -83,6 +105,7 @@ class DashboardState:
         def apply() -> bool:
             self._prediction = prediction
             self._prediction_at = self._clock()
+            self._prediction_error = ""
             log.info(
                 "UIModel: prediction applied (risk=%s level=%s)",
                 prediction.get("risk_score"),
@@ -105,7 +128,7 @@ class DashboardState:
 
     def predictions_unavailable(self, reason: str) -> None:
         def apply() -> bool:
-            log.error("Predictions disabled: %s", reason)
+            log.error("Predictions unavailable: %s", reason)
             self._prediction = None
             self._prediction_at = None
             self._prediction_error = reason
@@ -114,6 +137,8 @@ class DashboardState:
         self._mutate(apply, guard_failed=False)
 
     def fail_closed(self, reason: str) -> None:
+        """Latch the error state. Only for start-up faults such as an unusable schema."""
+
         def apply() -> bool:
             log.error("Hard-failing vitals stream: %s", reason)
             self._failed = True
@@ -127,8 +152,13 @@ class DashboardState:
         """Periodic stale check; call every STATUS_UPDATE_INTERVAL_MS."""
 
         def apply() -> bool:
-            if self._received_at is None or self._status not in (CONNECTED, NO_DATA):
+            if self._status != CONNECTED:
                 return False
+            if self._received_at is None:
+                if self._connected_at is None or self._clock() - self._connected_at <= self._stale_timeout_s:
+                    return False
+                log.warning("No vital data for %.0f s since connecting", self._stale_timeout_s)
+                return self._set_status(NO_DATA)
             if self._clock() - self._received_at > self._stale_timeout_s:
                 log.warning("Vital data is stale (>%.0f s without update)", self._stale_timeout_s)
                 self._status = STALE

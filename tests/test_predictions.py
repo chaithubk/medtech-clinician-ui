@@ -106,7 +106,7 @@ def test_stale_prediction_expires_on_tick(sub, clock):
     assert st.snapshot()["prediction"]["reason"] == "Awaiting prediction"
 
 
-def test_contract_violation_disables_predictions_but_not_vitals(sub, raw):
+def test_contract_violation_hides_prediction_until_the_next_valid_one(sub, raw):
     s, st = sub
     bad = {**PREDICTION, "risk_score": 150}
     s.handle_payload("medtech/predictions/sepsis", json.dumps(bad).encode())
@@ -117,6 +117,8 @@ def test_contract_violation_disables_predictions_but_not_vitals(sub, raw):
     snap = st.snapshot()
     assert snap["vitals"] is not None
     assert snap["global_error"] == ""
+    s.handle_payload("medtech/predictions/sepsis", json.dumps(PREDICTION).encode())
+    assert st.snapshot()["prediction"]["available"] is True
 
 
 def test_predictions_ignored_without_contracts(contract, clock):
