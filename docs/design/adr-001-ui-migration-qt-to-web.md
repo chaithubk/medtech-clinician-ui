@@ -126,7 +126,7 @@ vitals-publisher ──MQTT──► mosquitto ──► clinician_ui.mqtt_clien
 | Concern | Implementation |
 |---|---|
 | Config | `MQTT_BROKER`, `MQTT_PORT`, `MQTT_TOPIC_VITALS`, `DATA_STALE_TIMEOUT_MS`, `MEDTECH_VITALS_SCHEMA`, `UI_HTTP_BIND` (default `127.0.0.1`), `UI_HTTP_PORT` |
-| Single writer | The UI never publishes. Tests assert `publish` is not called |
+| Single writer | The UI publishes only acknowledgement requests (`medtech/alarms/ack`, since the alarm work). Tests assert that connecting publishes nothing |
 | Fail closed | A payload that violates the contract is never displayed. An unusable schema at startup latches `Telemetry Error`. (Amended: a single bad payload used to latch until restart, which hid every later valid reading) |
 | Staleness | Measured on a monotonic receive clock against `DATA_STALE_TIMEOUT_MS`, so it is immune to publisher clock skew |
 | Fail visible | If the SSE stream drops, the page blanks its values instead of leaving stale numbers on screen |

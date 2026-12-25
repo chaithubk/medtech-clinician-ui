@@ -11,9 +11,11 @@ import time
 from types import FrameType
 from typing import Optional, Tuple
 
-from .config import ALARM_STATE_SCHEMA, PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
+from .auth import Sessions
+from .config import ALARM_ACK_SCHEMA, ALARM_STATE_SCHEMA, PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
 from .config import resolve_pin_versions
 from .contract import (
+    AlarmAckContract,
     AlarmStateContract,
     ContractError,
     PredictionContract,
@@ -54,6 +56,15 @@ def _load_alarm_contract(
         return None
 
 
+def _load_ack_contract(settings: Settings, pin_version: str) -> Optional[AlarmAckContract]:
+    """A missing schema disables acknowledging only; alarms are still shown."""
+    try:
+        return AlarmAckContract(settings.alarm_schema_dir / ALARM_ACK_SCHEMA, pin_version)
+    except ContractError as exc:
+        log.error("Alarms cannot be acknowledged: %s", exc)
+        return None
+
+
 def main() -> int:
     logging.basicConfig(
         level=os.environ.get("LOGLEVEL", "INFO").upper(),
@@ -65,7 +76,7 @@ def main() -> int:
     log.info("Starting MedTech Clinician UI (web) — broker %s:%d", settings.mqtt_broker, settings.mqtt_port)
 
     state = DashboardState(settings.stale_timeout_ms)
-    server = DashboardServer((settings.http_bind, settings.http_port), state)
+    server = DashboardServer((settings.http_bind, settings.http_port), state, Sessions(settings.users_file))
     threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
     log.info("Dashboard serving on http://%s:%d", settings.http_bind, settings.http_port)
 
@@ -82,8 +93,15 @@ def main() -> int:
         )
         alarm_contract = _load_alarm_contract(settings, state, pins["vitals"])
         subscriber = VitalsSubscriber(
-            settings, contract, state, prediction_contract, status_contract, alarm_contract
+            settings,
+            contract,
+            state,
+            prediction_contract,
+            status_contract,
+            alarm_contract,
+            _load_ack_contract(settings, pins["vitals"]),
         )
+        server.acknowledge = subscriber.acknowledge
         subscriber.start()
     except ContractError as exc:
         state.fail_closed(str(exc))

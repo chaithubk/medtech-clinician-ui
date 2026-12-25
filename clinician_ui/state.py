@@ -175,6 +175,14 @@ class DashboardState:
 
         self._mutate(apply, guard_failed=False)
 
+    def can_acknowledge(self, alarm_id: str, patient_id: Optional[str]) -> bool:
+        """Whether this alarm, for this patient, is on a live list and still unacknowledged."""
+        with self._lock:
+            return self._alarms_live() and any(
+                (a["alarm_id"], a["patient_id"]) == (alarm_id, patient_id) and a["state"] != "ACTIVE_ACKED"
+                for a in self._alarms
+            )
+
     def alarms_unavailable(self, reason: str) -> None:
         """Keep the last known alarms on screen, marked as no longer monitored."""
 
@@ -309,7 +317,7 @@ class DashboardState:
 
         age = None if self._alarms_at is None else self._clock() - self._alarms_at
         return {
-            "available": age is not None and age <= ALARM_TIMEOUT_S,
+            "available": self._alarms_live(),
             "reason": self._alarms_reason,
             "age_s": age,
             "timeout_s": ALARM_TIMEOUT_S,
@@ -339,6 +347,9 @@ class DashboardState:
             return {"ok": not self._failed, "stream": snap["status"], "age_s": snap["age_s"]}
 
     # ── internals ────────────────────────────────────────────────────────
+    def _alarms_live(self) -> bool:
+        return self._alarms_at is not None and self._clock() - self._alarms_at <= ALARM_TIMEOUT_S
+
     def _vitals_expired(self) -> bool:
         return self._received_at is not None and self._clock() - self._received_at > self._stale_timeout_s
 

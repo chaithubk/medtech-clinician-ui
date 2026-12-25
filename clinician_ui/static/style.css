@@ -31,6 +31,15 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; display: flex; flex-dir
 /* 2 Hz and 0.5 Hz: both under the web accessibility limit of three flashes a second. */
 .alarm.unacked.high { animation: flash 0.5s step-end infinite; }
 .alarm.unacked.medium { animation: flash 2s step-end infinite; }
+.session, .sign-in { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 16px; }
+.sign-in[hidden] { display: none; }
+.sign-in p { flex-basis: 100%; text-align: center; margin: 0; font-weight: bold; }
+button, input { font: inherit; min-height: 44px; box-sizing: border-box; padding: 6px 16px; border-radius: 6px; }
+button { background: #fff; color: #000; border: 2px solid #000; cursor: pointer; }
+button:focus-visible { outline: 3px solid #4da3ff; outline-offset: 2px; }
+button:disabled { background: #ccc; color: #333; cursor: default; }
+.alarm-message { flex-basis: 100%; font-weight: bold; }
+.alarm-message:empty, .alarm-state:empty, .alarm-patient:empty, #session-user:empty { display: none; }
 .alarm.unknown { background: #333; color: #ddd; border-style: dashed; }
 @keyframes flash { 50% { background: var(--off); color: var(--ink-off); } }
 .disclaimer { text-align: center; color: #aaa; margin: 0; }

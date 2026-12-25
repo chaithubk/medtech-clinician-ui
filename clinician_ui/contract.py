@@ -124,3 +124,7 @@ class PredictionStatusContract(SchemaContract):
 
 class AlarmStateContract(SchemaContract):
     kind = "alarm state"
+
+
+class AlarmAckContract(SchemaContract):
+    kind = "alarm acknowledgement"
