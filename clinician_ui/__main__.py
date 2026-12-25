@@ -11,6 +11,7 @@ import time
 from types import FrameType
 from typing import Optional, Tuple
 
+from . import sd_notify
 from .auth import Sessions
 from .config import ALARM_ACK_SCHEMA, ALARM_STATE_SCHEMA, PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
 from .config import resolve_pin_versions
@@ -27,6 +28,8 @@ from .server import DashboardServer
 from .state import DashboardState
 
 log = logging.getLogger("clinician_ui")
+
+WATCHDOG_EVERY_S = 5.0
 
 
 def _load_prediction_contracts(
@@ -63,6 +66,20 @@ def _load_ack_contract(settings: Settings, pin_version: str) -> Optional[AlarmAc
     except ContractError as exc:
         log.error("Alarms cannot be acknowledged: %s", exc)
         return None
+
+
+def _ping_watchdog(server: DashboardServer, subscriber: Optional[VitalsSubscriber]) -> None:
+    """Tell systemd that the dashboard works. It restarts the service when this stops.
+
+    A lost broker or a silent edge is not reported: a restart cures neither, and the screen
+    says so itself.
+    """
+    if subscriber is not None and not subscriber.is_alive():
+        log.error("The MQTT thread has died, waiting for the watchdog to restart the service")
+    elif not server.answers():
+        log.error("The dashboard does not answer, waiting for the watchdog to restart the service")
+    else:
+        sd_notify.watchdog()
 
 
 def main() -> int:
@@ -118,13 +135,19 @@ def main() -> int:
 
     interval = settings.status_interval_ms / 1000.0
     ticks = 0
+    pinged = time.monotonic()
+    sd_notify.ready()
     while not stop.wait(interval):
         state.tick()
         ticks += 1
+        if time.monotonic() - pinged >= WATCHDOG_EVERY_S:
+            pinged = time.monotonic()
+            _ping_watchdog(server, subscriber)
         if ticks % 30 == 0:
             snap = state.snapshot()
             log.info("Dashboard running — status: %s, last update: %ss ago", snap["status"], snap["age_s"])
 
+    sd_notify.stopping()
     if subscriber is not None:
         subscriber.stop()
     server.shutdown()

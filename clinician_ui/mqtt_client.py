@@ -75,6 +75,11 @@ class VitalsSubscriber:
         self._client.disconnect()
         self._client.loop_stop()
 
+    def is_alive(self) -> bool:
+        """Whether the network thread runs. It is silent about its own death, connected or not."""
+        thread = self._client._thread  # paho has no public way to ask
+        return thread is not None and thread.is_alive()
+
     def acknowledge(self, alarm_id: str, patient_id: Optional[str], actor_id: str) -> None:
         """Ask edge to acknowledge one alarm. It is acknowledged only when edge's list says so."""
         if self._ack_contract is None:
