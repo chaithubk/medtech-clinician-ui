@@ -6,6 +6,7 @@
 | Date | 2026-12-10 |
 | Scope | medtech-clinician-ui, medtech-device-os, medtech-platform |
 | Supersedes | Qt6/QML UI (clinician-ui ≤ v2.2.0) |
+| Amended | 2026-12-25: board names removed; hardware choices are kept in medtech-device-os. The decision is unchanged |
 | Implemented in | clinician-ui #14, #15, #16 (v3.0.0, v3.0.1) · device-os #54, #55, #59 · platform #49 |
 
 ## Summary
@@ -15,7 +16,7 @@ the 290-minute CI step limit. It rendered one static screen, and on the device i
 `QT_QPA_PLATFORM=offscreen`, so it never drew to a display. We replaced it with a Python service:
 paho-mqtt subscriber, contract validation, stdlib HTTP server and a static page fed by Server-Sent
 Events. It adds no compile step and only small pure-Python packages to the image. For a local
-bedside panel on the i.MX8MP (Stage 2), the plan is an LVGL front end that reuses the same state
+bedside panel on the device (Stage 2), the plan is an LVGL front end that reuses the same state
 model, not an on-device browser.
 
 **Outcome**
@@ -76,7 +77,7 @@ Audit of `src/`, `qml/` and the integration points (clinician-ui ≤ v2.2.0):
 3. **Alarm-rendering latency.** IEC 60601-1-8 asks for disclosed alarm condition and signal-generation delays.
 4. **Functional parity** with the Qt UI, including fail-closed contract handling.
 5. **IPC simplicity.** Keep one MQTT stack across the Python services, subscribe-only, and read the broker from env.
-6. **Stage 2 display path.** The i.MX8MP may drive a panel or HDMI monitor locally.
+6. **Stage 2 display path.** The device may drive a panel or HDMI monitor locally.
 
 ## Options considered
 
@@ -99,7 +100,7 @@ Estimates are marked (est.). Measured figures come from the runs cited in this d
 - A removes the whole Qt cost, adds no compiled code, and fits Stage 1, where the UI is viewed
   from a host browser (QEMU forwards host `:8080` to guest `:8080`).
 - `clinician_ui/state.py` (`DashboardState`) has no transport or rendering code. If a panel or
-  HDMI monitor is attached to the i.MX8MP, an LVGL front end consumes the same snapshots.
+  HDMI monitor is attached to the device, an LVGL front end consumes the same snapshots.
   LVGL on DRM dumb buffers needs neither OpenGL nor Wayland.
 - C was rejected because an on-device browser would cost roughly what Qt costs and breaks the
   no-Wayland rule. D was rejected because trimming cannot remove `qtbase`/`qtdeclarative` and
@@ -181,6 +182,6 @@ vitals-publisher ──MQTT──► mosquitto ──► clinician_ui.mqtt_clien
 |---|---|
 | Remove boost: `python3-pybind11` bbappend (`DEPENDS:remove = "boost"`), saving ~1,200 s + ~660 s (native) + ~275 s install | medtech-device-os |
 | Boot-test the image in QEMU and open `http://localhost:8080` (CI builds but does not boot) | medtech-device-os |
-| Stage 2 LVGL front end on DRM for the i.MX8MP panel, driven by `DashboardState` | medtech-clinician-ui |
+| Stage 2 LVGL front end on DRM for a local panel, driven by `DashboardState` | medtech-clinician-ui |
 | Predictions view: add a predictions schema to the contract, then subscribe to `medtech/predictions/sepsis` | medtech-telemetry-contract → clinician-ui |
 | Alarm rendering with measured, disclosed delays (IEC 60601-1-8) | medtech-clinician-ui |
