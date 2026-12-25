@@ -10,7 +10,7 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 git checkout -B "${BRANCH}"
-git add contracts/schemas/vitals/vitals.schema.json contracts/schemas/predictions contracts/contract-pin.json clinician_ui/contract_compat.py tests/vectors/version-compat.json
+git add contracts/schemas/vitals/vitals.schema.json contracts/schemas/predictions contracts/schemas/alarms contracts/contract-pin.json clinician_ui/contract_compat.py tests/vectors/version-compat.json
 
 if git diff --cached --quiet; then
   echo "No staged changes to commit."
@@ -19,7 +19,7 @@ fi
 
 git commit -m "chore: vendor telemetry contract ${TAG}" \
   -m "- Updated contracts/schemas/vitals/vitals.schema.json" \
-  -m "- Updated contracts/schemas/predictions from the same tag" \
+  -m "- Updated contracts/schemas/predictions and contracts/schemas/alarms from the same tag" \
   -m "- Updated contracts/contract-pin.json" \
   -m "- Pinned to ${TAG} (${COMMIT})"
 
