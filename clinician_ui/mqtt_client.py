@@ -1,14 +1,18 @@
-"""Subscribe-only MQTT binding (paho 1.6 on the device image, paho 2.x in dev)."""
+"""MQTT binding (paho 1.6 on the device image, paho 2.x in dev)."""
 
 from __future__ import annotations
 
+import json
 import logging
+import time
+import uuid
 from typing import Any, Optional
 
 import paho.mqtt.client as mqtt
 
 from .config import Settings, mqtt_credentials
 from .contract import (
+    AlarmAckContract,
     AlarmStateContract,
     ContractError,
     OutOfRangeError,
@@ -29,8 +33,12 @@ def _new_client() -> mqtt.Client:
     return mqtt.Client()
 
 
+class AcknowledgeError(Exception):
+    """The request was not sent; the message is shown to the user."""
+
+
 class VitalsSubscriber:
-    """Never publishes: edge-analytics and vitals-publisher are the single writers."""
+    """Publishes only acknowledgement requests; every other topic has another single writer."""
 
     def __init__(
         self,
@@ -40,6 +48,7 @@ class VitalsSubscriber:
         prediction_contract: Optional[PredictionContract] = None,
         status_contract: Optional[PredictionStatusContract] = None,
         alarm_contract: Optional[AlarmStateContract] = None,
+        ack_contract: Optional[AlarmAckContract] = None,
     ) -> None:
         self._s = settings
         self._contract = contract
@@ -47,6 +56,7 @@ class VitalsSubscriber:
         self._prediction_contract = prediction_contract
         self._status_contract = status_contract
         self._alarm_contract = alarm_contract
+        self._ack_contract = ack_contract
         self._client = _new_client()
         creds = mqtt_credentials()
         if creds:
@@ -64,6 +74,28 @@ class VitalsSubscriber:
     def stop(self) -> None:
         self._client.disconnect()
         self._client.loop_stop()
+
+    def acknowledge(self, alarm_id: str, patient_id: Optional[str], actor_id: str) -> None:
+        """Ask edge to acknowledge one alarm. It is acknowledged only when edge's list says so."""
+        if self._ack_contract is None:
+            raise AcknowledgeError("Acknowledging is not available on this device")
+        if not self._state.can_acknowledge(alarm_id, patient_id):
+            raise AcknowledgeError("This alarm can no longer be acknowledged")
+        # paho would queue the request and send it after a reconnect, once the user saw it fail.
+        if not self._client.is_connected():
+            raise AcknowledgeError("No connection to the alarm service")
+        request = {
+            "version": self._ack_contract.pin_version,
+            "ack_id": uuid.uuid4().hex,
+            "alarm_id": alarm_id,
+            "patient_id": patient_id,
+            "actor_id": actor_id,
+            "timestamp_ms": int(time.time() * 1000),
+        }
+        payload = json.dumps(request)
+        self._ack_contract.parse(payload)
+        self._client.publish(self._s.mqtt_topic_alarm_ack, payload, qos=1)
+        log.info("Acknowledgement %s requested by %s for alarm %s", request["ack_id"], actor_id, alarm_id)
 
     def _on_connect(self, client: Any, _userdata: Any, _flags: Any, rc: int) -> None:
         if rc != 0:

@@ -8,12 +8,14 @@ Moved from the root README.
 |---|---|---|
 | `MQTT_BROKER` | `localhost` | MQTT broker hostname |
 | `MQTT_PORT` | `1883` | MQTT broker port |
-| `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to (subscribe only, never publishes) |
+| `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to (subscribe only) |
 | `MQTT_TOPIC_PREDICTIONS` | `medtech/predictions/sepsis` | Sepsis prediction topic |
 | `MQTT_TOPIC_STATUS` | `medtech/predictions/status` | Retained edge model status topic |
 | `MEDTECH_PREDICTIONS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/predictions`, `/usr/share/medtech/contracts/schemas/predictions`, `contracts/schemas/predictions` | Directory holding the two prediction schemas |
 | `MQTT_TOPIC_ALARM_STATE` | `medtech/alarms/state` | Alarm list written by edge-analytics |
-| `MEDTECH_ALARMS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/alarms`, `/usr/share/medtech/contracts/schemas/alarms`, `contracts/schemas/alarms` | Directory holding the alarm state schema |
+| `MQTT_TOPIC_ALARM_ACK` | `medtech/alarms/ack` | Acknowledgement requests, the only topic the dashboard writes |
+| `UI_USERS_FILE` | none | Users who may acknowledge alarms, see [Acknowledging](#acknowledging). Without it nobody can sign in |
+| `MEDTECH_ALARMS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/alarms`, `/usr/share/medtech/contracts/schemas/alarms`, `contracts/schemas/alarms` | Directory holding the alarm state and acknowledgement schemas |
 | `MQTT_QOS` | `1` | MQTT QoS level |
 | `STATUS_UPDATE_INTERVAL_MS` | `1000` | Stale-check interval |
 | `DATA_STALE_TIMEOUT_MS` | `5000` | Time without a reading before "Stale Data"; must exceed the publisher interval |
@@ -40,7 +42,7 @@ A payload that is not valid JSON or violates the schema is dropped. The last val
 
 Educational demo on synthetic data, not for clinical use. The colours, flash rates and layout are this project's own choices, and no conformity with an alarm standard is claimed.
 
-Edge-analytics decides when an alarm starts and ends. The dashboard only shows its list, and alarms cannot be acknowledged here yet.
+Edge-analytics decides when an alarm starts and ends. The dashboard shows its list and lets a signed-in user ask to acknowledge an alarm.
 
 | Alarm | Colour | While not acknowledged | Words shown |
 |---|---|---|---|
@@ -53,3 +55,15 @@ Edge-analytics decides when an alarm starts and ends. The dashboard only shows i
 - "No alarms" appears only while edge confirms it. After 15 s without a message the screen says "Alarm monitoring unavailable" and shows the last known alarms without flashing.
 - A retained message shows its alarms but does not count as confirmation, because edge may have stopped hours ago.
 - A condition the dashboard does not know is shown by its code.
+
+### Acknowledging
+
+Add a user, or change a PIN, with `python3 -m clinician_ui.auth nurse-01 /path/to/users.json`. It asks for a PIN of 6 to 12 digits and stores only a salted hash. Use a code, never a name, because the code is sent with each acknowledgement. The file is readable only by its owner, so run the command as the account that runs the dashboard. New users need no restart.
+
+- An acknowledgement is a request to edge. The alarm shows "Acknowledged" only when edge's list says so.
+- Without a confirmation within 3 s the row says "Not acknowledged" and keeps flashing.
+- Nothing is sent while the broker is disconnected or edge is silent, so a request cannot arrive late.
+- A press within 0.5 s of the rows moving is ignored, so a double tap cannot acknowledge the next alarm.
+- A user is signed out 5 minutes after signing in or after the last acknowledgement, and when the dashboard restarts. Five wrong PINs lock that user code for a minute.
+
+Limit: the page uses plain HTTP, so anyone who can watch the network can read a PIN, and any browser that reaches the dashboard can sign in. Use it only on a trusted network.

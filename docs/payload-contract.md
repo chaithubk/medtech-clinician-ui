@@ -4,7 +4,7 @@ Moved from the root README.
 
 ## MQTT Payload Contract
 
-The app subscribes to `medtech/vitals/latest` (`MQTT_TOPIC_VITALS`), plus `medtech/predictions/sepsis` and `medtech/predictions/status` for the advisory sepsis risk line. Risk is shown only while it is fresh, contract-valid and the edge model is not degraded; a prediction failure never affects the vitals display. It also subscribes to `medtech/alarms/state` for the alarm list, see [configuration.md](configuration.md#alarms).
+The app subscribes to `medtech/vitals/latest` (`MQTT_TOPIC_VITALS`), plus `medtech/predictions/sepsis` and `medtech/predictions/status` for the advisory sepsis risk line. Risk is shown only while it is fresh, contract-valid and the edge model is not degraded; a prediction failure never affects the vitals display. It also subscribes to `medtech/alarms/state` for the alarm list, and publishes requests to `medtech/alarms/ack` when a signed-in user acknowledges an alarm, see [configuration.md](configuration.md#alarms).
 
 **Contract source of truth:** [chaithubk/medtech-telemetry-contract](https://github.com/chaithubk/medtech-telemetry-contract)  
 **Structured pin metadata:** [`contracts/contract-pin.json`](../contracts/contract-pin.json)  

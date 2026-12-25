@@ -140,3 +140,115 @@ def test_lost_connection_leaves_no_alarm_claim(snapshot):
 def test_page_always_says_it_is_a_demo():
     html = (ROOT / "clinician_ui/static/index.html").read_text()
     assert "Educational demo, not for clinical use" in html
+
+
+SIGNED_OUT = {"configured": True, "user": None, "expires_in_s": 0}
+SIGNED_IN = {"configured": True, "user": "nurse-01", "expires_in_s": 300}
+FAILED = "Not acknowledged: no confirmation from the alarm service"
+
+
+@pytest.fixture
+def alarm_event(snapshot):
+    return lambda state="ACTIVE_UNACKED": {
+        "event": {**snapshot, "alarms": _alarms(_item(state=state))},
+        "advance_s": 1,
+    }
+
+
+def test_without_users_the_page_says_so_and_offers_no_button(alarm_event):
+    *_, page = run(alarm_event(), {"open": {"configured": False, "user": None, "expires_in_s": 0}})
+    assert "alarm-ack" not in page["alarms"][0]
+    assert page["session-user"].startswith("Sign-in is not set up")
+
+
+def test_acknowledging_signed_out_asks_for_sign_in_and_sends_nothing(alarm_event):
+    *_, asked, signed_in = run(
+        alarm_event(),
+        {"open": SIGNED_OUT},
+        {"press": "ack"},
+        {"submit": ["nurse-01", "123456"], "reply": [200, SIGNED_IN]},
+    )
+    assert asked["requests"] == [] and asked["sign_in_open"] is True
+    assert signed_in["requests"] == [["/api/sign-in", {"user": "nurse-01", "pin": "123456"}]]
+    assert signed_in["sign_in_open"] is False and signed_in["session-user"] == "Signed in: nurse-01"
+
+
+def test_a_refused_sign_in_keeps_the_form_open_with_the_reason(alarm_event):
+    *_, page = run(
+        alarm_event(),
+        {"open": SIGNED_OUT},
+        {"press": "session-button"},
+        {"submit": ["nurse-01", "000000"], "reply": [403, {"error": "Wrong user code or PIN"}]},
+    )
+    assert page["sign_in_open"] is True and page["sign-in-error"] == "Wrong user code or PIN"
+
+
+def test_only_edge_can_show_an_alarm_as_acknowledged(alarm_event):
+    *_, sent, confirmed = run(
+        alarm_event(),
+        {"open": SIGNED_IN},
+        {"press": "ack", "reply": [200, SIGNED_IN]},
+        alarm_event("ACTIVE_ACKED"),
+    )
+    assert sent["requests"] == [
+        ["/api/acknowledge", {"alarm_id": "Heart rate high-HIGH", "patient_id": "SIM-0001"}]
+    ]
+    (row,) = sent["alarms"]
+    assert row["alarm-state"] == "" and "unacked" in row["classes"]
+    assert row["alarm-ack"] == "Acknowledging..."
+    (row,) = confirmed["alarms"]
+    assert row["alarm-state"] == "Acknowledged" and "alarm-ack" not in row
+
+
+def test_no_confirmation_within_3_s_is_a_failure_and_the_alarm_keeps_flashing(alarm_event):
+    *_, waiting, failed = run(
+        alarm_event(),
+        {"open": SIGNED_IN},
+        {"press": "ack", "reply": [200, SIGNED_IN], "advance_s": 2},
+        {"advance_s": 1},
+    )
+    assert waiting["alarms"][0]["alarm-message"] == ""
+    (row,) = failed["alarms"]
+    assert (
+        row["alarm-message"] == FAILED and row["alarm-ack"] == "Acknowledge" and "unacked" in row["classes"]
+    )
+
+
+def test_a_refused_or_unanswered_request_is_shown_at_once(alarm_event):
+    refused = [409, {"error": "No connection to the alarm service"}]
+    *_, first, second = run(
+        alarm_event(), {"open": SIGNED_IN}, {"press": "ack", "reply": refused}, {"press": "ack"}
+    )
+    assert first["alarms"][0]["alarm-message"] == "Not acknowledged: No connection to the alarm service"
+    assert second["alarms"][0]["alarm-message"] == "Not acknowledged: the dashboard did not answer"
+
+
+def test_an_ended_session_asks_for_sign_in_again(alarm_event):
+    reply = [401, {"error": "Sign in to acknowledge"}]
+    *_, page = run(alarm_event(), {"open": SIGNED_IN}, {"press": "ack", "reply": reply})
+    assert page["sign_in_open"] is True and page["session-user"] == ""
+
+
+def test_the_page_signs_out_by_itself_when_the_session_ends(snapshot):
+    *_, before, after = run({"event": snapshot}, {"open": SIGNED_IN}, {"advance_s": 299}, {"advance_s": 1})
+    assert before["session-user"] == "Signed in: nurse-01" and before["session-button"] == "Sign out"
+    assert after["session-user"] == "" and after["session-button"] == "Sign in"
+
+
+def test_a_press_right_after_the_rows_moved_is_ignored(snapshot):
+    first, second = _item(label="Oxygen level low"), _item(label="Blood pressure low")
+    acked = {**first, "state": "ACTIVE_ACKED"}
+    *_, moved, later = run(
+        {"event": {**snapshot, "alarms": _alarms(first, second)}, "advance_s": 1},
+        {"open": SIGNED_IN},
+        {"event": {**snapshot, "alarms": _alarms(second, acked)}},
+        {"press": "ack", "advance_s": 1},
+        {"press": "ack", "reply": [200, SIGNED_IN]},
+    )
+    assert moved["requests"] == []
+    assert later["requests"][0][1]["alarm_id"] == second["alarm_id"]
+
+
+def test_no_button_while_edge_is_silent(alarm_event):
+    *_, page = run(alarm_event(), {"open": SIGNED_IN}, {"advance_s": 16})
+    assert "alarm-ack" not in page["alarms"][0]

@@ -11,6 +11,17 @@
     <div id="error" class="banner" hidden></div>
     <h1 id="status" class="status bad">Connecting...</h1>
     <p class="patient">Patient: <b id="patient">--</b></p>
+    <section class="session">
+      <span id="session-user"></span>
+      <button type="button" id="session-button" hidden>Sign in</button>
+    </section>
+    <form id="sign-in" class="sign-in" hidden>
+      <label>User code <input id="sign-in-user" autocomplete="off" autocapitalize="none" maxlength="32" required></label>
+      <label>PIN <input id="sign-in-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required></label>
+      <button type="submit">Sign in</button>
+      <button type="button" id="sign-in-cancel">Cancel</button>
+      <p id="sign-in-error" role="alert"></p>
+    </form>
     <section class="alarms" aria-live="polite">
       <p id="alarm-status" class="alarm-status unavailable">Alarm monitoring unavailable</p>
       <ul id="alarms"></ul>

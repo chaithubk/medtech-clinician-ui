@@ -23,6 +23,7 @@ PREDICTION_SCHEMA_DIRS = (
 PREDICTION_SCHEMA = "predictions.schema.json"
 STATUS_SCHEMA = "prediction-status.schema.json"
 ALARM_STATE_SCHEMA = "alarm-state.schema.json"
+ALARM_ACK_SCHEMA = "alarm-ack.schema.json"
 ALARM_SCHEMA_DIRS = (
     Path("/usr/share/medtech/contracts/alarms"),  # device (medtech-system)
     Path("/usr/share/medtech/contracts/schemas/alarms"),  # container image
@@ -130,6 +131,7 @@ class Settings:
     mqtt_topic_predictions: str
     mqtt_topic_prediction_status: str
     mqtt_topic_alarm_state: str
+    mqtt_topic_alarm_ack: str
     mqtt_qos: int
     status_interval_ms: int
     stale_timeout_ms: int
@@ -138,6 +140,7 @@ class Settings:
     alarm_schema_dir: Path
     http_bind: str
     http_port: int
+    users_file: Optional[Path]
 
     @classmethod
     def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Settings":
@@ -149,6 +152,7 @@ class Settings:
             mqtt_topic_predictions=env.get("MQTT_TOPIC_PREDICTIONS", "medtech/predictions/sepsis"),
             mqtt_topic_prediction_status=env.get("MQTT_TOPIC_STATUS", "medtech/predictions/status"),
             mqtt_topic_alarm_state=env.get("MQTT_TOPIC_ALARM_STATE", "medtech/alarms/state"),
+            mqtt_topic_alarm_ack=env.get("MQTT_TOPIC_ALARM_ACK", "medtech/alarms/ack"),
             mqtt_qos=_int(env, "MQTT_QOS", 1),
             status_interval_ms=_int(env, "STATUS_UPDATE_INTERVAL_MS", 1000),
             stale_timeout_ms=_int(env, "DATA_STALE_TIMEOUT_MS", 5000),
@@ -158,4 +162,5 @@ class Settings:
             # Loopback by default; deployments opt in to LAN exposure explicitly.
             http_bind=env.get("UI_HTTP_BIND", "127.0.0.1"),
             http_port=_int(env, "UI_HTTP_PORT", 8080),
+            users_file=Path(env["UI_USERS_FILE"]) if env.get("UI_USERS_FILE") else None,
         )
