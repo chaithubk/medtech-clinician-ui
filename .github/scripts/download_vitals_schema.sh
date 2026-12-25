@@ -17,8 +17,10 @@ for name in predictions prediction-status; do
 done
 
 mkdir -p contracts/schemas/alarms
-curl -fsSL \
-  "https://raw.githubusercontent.com/chaithubk/medtech-telemetry-contract/${TAG}/schemas/alarms/alarm-state.schema.json" \
-  -o contracts/schemas/alarms/alarm-state.schema.json
+for name in alarm-state alarm-ack; do
+  curl -fsSL \
+    "https://raw.githubusercontent.com/chaithubk/medtech-telemetry-contract/${TAG}/schemas/alarms/${name}.schema.json" \
+    -o "contracts/schemas/alarms/${name}.schema.json"
+done
 
 echo "Downloaded schema for ${TAG}"
