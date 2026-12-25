@@ -12,6 +12,8 @@ Moved from the root README.
 | `MQTT_TOPIC_PREDICTIONS` | `medtech/predictions/sepsis` | Sepsis prediction topic |
 | `MQTT_TOPIC_STATUS` | `medtech/predictions/status` | Retained edge model status topic |
 | `MEDTECH_PREDICTIONS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/predictions`, `/usr/share/medtech/contracts/schemas/predictions`, `contracts/schemas/predictions` | Directory holding the two prediction schemas |
+| `MQTT_TOPIC_ALARM_STATE` | `medtech/alarms/state` | Alarm list written by edge-analytics |
+| `MEDTECH_ALARMS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/alarms`, `/usr/share/medtech/contracts/schemas/alarms`, `contracts/schemas/alarms` | Directory holding the alarm state schema |
 | `MQTT_QOS` | `1` | MQTT QoS level |
 | `STATUS_UPDATE_INTERVAL_MS` | `1000` | Stale-check interval |
 | `DATA_STALE_TIMEOUT_MS` | `5000` | Time without a reading before "Stale Data"; must exceed the publisher interval |
@@ -33,3 +35,21 @@ Moved from the root README.
 
 A payload that is not valid JSON or violates the schema is dropped. The last valid reading stays on screen, a red banner gives the reason until the next valid reading, and the stale timer keeps running. A bad prediction hides the sepsis risk the same way.
 
+
+## Alarms
+
+Educational demo on synthetic data, not for clinical use. The colours, flash rates and layout are this project's own choices, and no conformity with an alarm standard is claimed.
+
+Edge-analytics decides when an alarm starts and ends. The dashboard only shows its list, and alarms cannot be acknowledged here yet.
+
+| Alarm | Colour | While not acknowledged | Words shown |
+|---|---|---|---|
+| High | Red | Flashes twice a second | `HIGH` |
+| Medium | Yellow | Flashes once every 2 s | `MEDIUM` |
+| Low | Yellow | Steady | `LOW` |
+| Technical | Grey border plus its priority colour | As its priority | `TECHNICAL` and the priority |
+
+- The most urgent alarm is on top. Within a priority, alarms that are not acknowledged come first.
+- "No alarms" appears only while edge confirms it. After 15 s without a message the screen says "Alarm monitoring unavailable" and shows the last known alarms without flashing.
+- A retained message shows its alarms but does not count as confirmation, because edge may have stopped hours ago.
+- A condition the dashboard does not know is shown by its code.

@@ -11,6 +11,10 @@
     <div id="error" class="banner" hidden></div>
     <h1 id="status" class="status bad">Connecting...</h1>
     <p class="patient">Patient: <b id="patient">--</b></p>
+    <section class="alarms" aria-live="polite">
+      <p id="alarm-status" class="alarm-status unavailable">Alarm monitoring unavailable</p>
+      <ul id="alarms"></ul>
+    </section>
     <section class="cards">
       <div class="card"><span class="name">HR</span><span class="value" id="hr">--</span><span class="units">bpm</span></div>
       <div class="card"><span class="name">BP</span><span class="value" id="bp">--</span><span class="units">mmHg</span></div>
@@ -29,6 +33,7 @@
       <span>Sepsis stage: <b id="sepsis">--</b> (SIRS <b id="sirs">-</b>/4, qSOFA <b id="qsofa">-</b>/3)</span>
       <span>Last update: <b id="age">--</b></span>
     </section>
+    <p class="disclaimer">Educational demo, not for clinical use</p>
   </main>
   <script src="/app.js"></script>
 </body>

@@ -9,6 +9,7 @@ import paho.mqtt.client as mqtt
 
 from .config import Settings, mqtt_credentials
 from .contract import (
+    AlarmStateContract,
     ContractError,
     OutOfRangeError,
     PredictionContract,
@@ -38,12 +39,14 @@ class VitalsSubscriber:
         state: DashboardState,
         prediction_contract: Optional[PredictionContract] = None,
         status_contract: Optional[PredictionStatusContract] = None,
+        alarm_contract: Optional[AlarmStateContract] = None,
     ) -> None:
         self._s = settings
         self._contract = contract
         self._state = state
         self._prediction_contract = prediction_contract
         self._status_contract = status_contract
+        self._alarm_contract = alarm_contract
         self._client = _new_client()
         creds = mqtt_credentials()
         if creds:
@@ -76,6 +79,9 @@ class VitalsSubscriber:
             )
             client.subscribe(self._s.mqtt_topic_predictions, qos=self._s.mqtt_qos)
             client.subscribe(self._s.mqtt_topic_prediction_status, qos=self._s.mqtt_qos)
+        if self._alarm_contract is not None:
+            log.info("Subscribing to %s", self._s.mqtt_topic_alarm_state)
+            client.subscribe(self._s.mqtt_topic_alarm_state, qos=self._s.mqtt_qos)
         self._state.on_connected()
 
     def _on_disconnect(self, _client: Any, _userdata: Any, rc: int) -> None:
@@ -84,9 +90,12 @@ class VitalsSubscriber:
 
     def _on_message(self, _client: Any, _userdata: Any, msg: Any) -> None:
         log.info("Payload received on '%s': %d bytes", msg.topic, len(msg.payload))
-        self.handle_payload(msg.topic, msg.payload)
+        self.handle_payload(msg.topic, msg.payload, retained=bool(msg.retain))
 
-    def handle_payload(self, topic: str, payload: bytes) -> None:
+    def handle_payload(self, topic: str, payload: bytes, retained: bool = False) -> None:
+        if topic == self._s.mqtt_topic_alarm_state:
+            self._handle_alarm_state(payload, retained)
+            return
         if topic == self._s.mqtt_topic_predictions:
             self._handle_advisory(payload, self._prediction_contract, self._state.on_prediction)
             return
@@ -118,6 +127,16 @@ class VitalsSubscriber:
             snap.get("temp"),
             snap.get("quality"),
         )
+
+    def _handle_alarm_state(self, payload: bytes, retained: bool) -> None:
+        """Alarms that cannot be read are reported as unavailable, never as "no alarms"."""
+        if self._alarm_contract is None:
+            return
+        try:
+            self._state.on_alarm_state(self._alarm_contract.parse(payload), retained)
+        except ContractError as exc:
+            log.error("Failed to parse alarm state: %s", exc)
+            self._state.alarms_unavailable("Alarm data cannot be read")
 
     def _handle_advisory(self, payload: bytes, contract: Optional[Any], apply: Any) -> None:
         """A bad prediction hides the risk until the next valid one; vitals are unaffected."""

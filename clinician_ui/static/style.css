@@ -15,3 +15,22 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; display: flex; flex-dir
 .prediction .value { font-size: 36px; font-variant-numeric: tabular-nums; }
 .prediction.low .level { color: #00aa00; } .prediction.moderate .level { color: #ffaa00; }
 .prediction.high .level { color: #ff4444; } .prediction.unavailable { color: #888; }
+.alarms ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.alarm-status { text-align: center; font-size: 18px; margin: 0; color: #aaa; }
+.alarm-status:empty { display: none; }
+.alarm-status.unavailable { color: #000; background: #fff; border-radius: 6px; padding: 10px; margin-bottom: 8px;
+                            font-weight: bold; }
+/* Colour is never the only signal: every row also carries its priority in words. */
+.alarm { --on: #ffd43b; --off: #6b5600; --ink: #000; --ink-off: #fff; background: var(--on); color: var(--ink);
+         border: 4px solid var(--on); border-radius: 6px; padding: 10px 14px; display: flex; flex-wrap: wrap;
+         align-items: baseline; gap: 6px 20px; font-size: 18px; }
+.alarm.high { --on: #c40000; --off: #4a0000; --ink: #fff; }
+.alarm.technical { border-color: #9aa0a6; }
+.alarm-priority { font-weight: bold; }
+.alarm-label { font-weight: bold; font-size: 22px; flex: 1 1 220px; }
+/* 2 Hz and 0.5 Hz: both under the web accessibility limit of three flashes a second. */
+.alarm.unacked.high { animation: flash 0.5s step-end infinite; }
+.alarm.unacked.medium { animation: flash 2s step-end infinite; }
+.alarm.unknown { background: #333; color: #ddd; border-style: dashed; }
+@keyframes flash { 50% { background: var(--off); color: var(--ink-off); } }
+.disclaimer { text-align: center; color: #aaa; margin: 0; }

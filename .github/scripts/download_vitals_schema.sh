@@ -16,4 +16,9 @@ for name in predictions prediction-status; do
     -o "contracts/schemas/predictions/${name}.schema.json"
 done
 
+mkdir -p contracts/schemas/alarms
+curl -fsSL \
+  "https://raw.githubusercontent.com/chaithubk/medtech-telemetry-contract/${TAG}/schemas/alarms/alarm-state.schema.json" \
+  -o contracts/schemas/alarms/alarm-state.schema.json
+
 echo "Downloaded schema for ${TAG}"
