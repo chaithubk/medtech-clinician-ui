@@ -13,8 +13,8 @@ mosquitto ──► clinician_ui.mqtt_client ──► contract (fastjsonschema,
                                                                 └──► (Stage 2) LVGL panel on DRM
 ```
 
-`state.DashboardState` holds no transport or rendering code, so a local-panel front end for the
-i.MX8MP (LVGL on DRM) can consume the same snapshots.
+`state.DashboardState` holds no transport or rendering code, so a local-panel front end
+(LVGL on DRM) can consume the same snapshots.
 
 ## Run locally
 
@@ -31,7 +31,7 @@ Send a test reading (any payload that satisfies `contracts/schemas/vitals/vitals
 mosquitto_pub -t medtech/vitals/latest -f tests/fixtures/vitals.json
 ```
 
-On the device (QEMU or i.MX8MP) systemd starts `medtech-clinician-ui.service`, which serves the
+On the device, systemd starts `medtech-clinician-ui.service`, which serves the
 dashboard on port 8080. In QEMU, forward a host port to guest 8080 and open it from the host.
 
 ## Endpoints
