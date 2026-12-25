@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import queue
@@ -38,6 +39,20 @@ class DashboardServer(ThreadingHTTPServer):
         self.acknowledge: Optional[Callable[[str, Optional[str], str], None]] = None
         self.shutting_down = threading.Event()
         super().__init__(address, _Handler)
+
+    def answers(self) -> bool:
+        """Whether a request gets a reply, which needs the accept loop and the state lock."""
+        host, port = self.server_address[:2]
+        # Linux connects to loopback when the address is the "every interface" one.
+        conn = http.client.HTTPConnection(str(host), port, timeout=5)
+        try:
+            conn.request("GET", "/healthz")
+            conn.getresponse().read()
+            return True
+        except (OSError, http.client.HTTPException):
+            return False
+        finally:
+            conn.close()
 
     def shutdown(self) -> None:
         self.shutting_down.set()

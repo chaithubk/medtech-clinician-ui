@@ -37,6 +37,10 @@ Moved from the root README.
 
 A payload that is not valid JSON or violates the schema is dropped. The last valid reading stays on screen, a red banner gives the reason until the next valid reading, and the stale timer keeps running. A bad prediction hides the sepsis risk the same way.
 
+## Watchdog
+
+Under systemd (`Type=notify`, `WatchdogSec=30s` or more) the dashboard reports every 5 s that it works: its HTTP server answers a request and its MQTT thread runs. When either stops, it goes silent and systemd restarts it, which signs users out. A lost broker or a silent edge causes no restart, because the screen reports those itself. Outside systemd nothing is sent.
+
 
 ## Alarms
 
