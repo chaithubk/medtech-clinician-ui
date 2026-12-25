@@ -11,9 +11,15 @@ import time
 from types import FrameType
 from typing import Optional, Tuple
 
-from .config import PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
+from .config import ALARM_STATE_SCHEMA, PREDICTION_SCHEMA, STATUS_SCHEMA, Settings
 from .config import resolve_pin_versions
-from .contract import ContractError, PredictionContract, PredictionStatusContract, VitalsContract
+from .contract import (
+    AlarmStateContract,
+    ContractError,
+    PredictionContract,
+    PredictionStatusContract,
+    VitalsContract,
+)
 from .mqtt_client import VitalsSubscriber
 from .server import DashboardServer
 from .state import DashboardState
@@ -34,6 +40,18 @@ def _load_prediction_contracts(
         return None, None
     log.info("Loaded prediction schemas from %s", directory)
     return prediction, status
+
+
+def _load_alarm_contract(
+    settings: Settings, state: DashboardState, pin_version: str
+) -> Optional[AlarmStateContract]:
+    """A missing alarm schema disables alarms only, and the screen says so."""
+    try:
+        return AlarmStateContract(settings.alarm_schema_dir / ALARM_STATE_SCHEMA, pin_version)
+    except ContractError as exc:
+        log.error("Alarms unavailable: %s", exc)
+        state.alarms_unavailable("Alarm schema is not installed")
+        return None
 
 
 def main() -> int:
@@ -62,7 +80,10 @@ def main() -> int:
         prediction_contract, status_contract = _load_prediction_contracts(
             settings, state, pins["predictions"]
         )
-        subscriber = VitalsSubscriber(settings, contract, state, prediction_contract, status_contract)
+        alarm_contract = _load_alarm_contract(settings, state, pins["vitals"])
+        subscriber = VitalsSubscriber(
+            settings, contract, state, prediction_contract, status_contract, alarm_contract
+        )
         subscriber.start()
     except ContractError as exc:
         state.fail_closed(str(exc))

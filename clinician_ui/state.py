@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 log = logging.getLogger("clinician_ui.state")
 
@@ -14,6 +14,24 @@ CONNECTED = "Connected"
 STALE = "Stale Data"
 NO_DATA = "No Data"
 TELEMETRY_ERROR = "Telemetry Error"
+
+# Edge repeats the alarm state every 5 s; three missed messages mean nobody is watching.
+ALARM_TIMEOUT_S = 15.0
+PRIORITY_ORDER = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+CONDITION_LABELS = {
+    "SEPSIS_RISK_HIGH": "Sepsis risk high",
+    "HR_LOW": "Heart rate low",
+    "HR_HIGH": "Heart rate high",
+    "RR_LOW": "Breathing rate low",
+    "RR_HIGH": "Breathing rate high",
+    "SPO2_LOW": "Oxygen level low",
+    "BP_SYS_LOW": "Blood pressure low",
+    "BP_SYS_HIGH": "Blood pressure high",
+    "TEMP_HIGH": "Temperature high",
+    "VITALS_STALE": "No new vitals",
+    "VITALS_REJECTED": "Vitals cannot be read",
+    "ANALYTICS_DEGRADED": "Sepsis scoring not working",
+}
 
 Listener = Callable[[Dict[str, Any]], None]
 
@@ -47,6 +65,10 @@ class DashboardState:
         self._prediction_at: Optional[float] = None
         self._model_status: Optional[str] = None
         self._prediction_error = ""
+        # Written only by edge. This class shows alarms and decides nothing about them.
+        self._alarms: List[Dict[str, Any]] = []
+        self._alarms_at: Optional[float] = None
+        self._alarms_reason = "Waiting for the alarm service"
 
     # ── subscriptions ────────────────────────────────────────────────────
     def subscribe(self, listener: Listener) -> None:
@@ -137,6 +159,32 @@ class DashboardState:
 
         self._mutate(apply, guard_failed=False)
 
+    def on_alarm_state(self, payload: Dict[str, Any], retained: bool = False) -> None:
+        """Replace the alarm list with edge's latest full list.
+
+        A retained message can be hours old. Its alarms are shown, but only a live
+        message proves that edge is watching.
+        """
+
+        def apply() -> bool:
+            self._alarms = payload["alarms"]
+            if not retained:
+                self._alarms_at = self._clock()
+                self._alarms_reason = ""
+            return True
+
+        self._mutate(apply, guard_failed=False)
+
+    def alarms_unavailable(self, reason: str) -> None:
+        """Keep the last known alarms on screen, marked as no longer monitored."""
+
+        def apply() -> bool:
+            self._alarms_at = None
+            self._alarms_reason = reason
+            return True
+
+        self._mutate(apply, guard_failed=False)
+
     def fail_closed(self, reason: str) -> None:
         """Latch the error state. Only for start-up faults such as an unusable schema."""
 
@@ -180,6 +228,16 @@ class DashboardState:
 
         self._mutate(expire_prediction, guard_failed=False)
 
+        def expire_alarms() -> bool:
+            if self._alarms_at is None or self._clock() - self._alarms_at <= ALARM_TIMEOUT_S:
+                return False
+            log.warning("No alarm state for %.0f s", ALARM_TIMEOUT_S)
+            self._alarms_at = None
+            self._alarms_reason = "No message from the alarm service"
+            return True
+
+        self._mutate(expire_alarms, guard_failed=False)
+
     # ── rendering ────────────────────────────────────────────────────────
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
@@ -196,6 +254,7 @@ class DashboardState:
             "stale_after_s": self._stale_timeout_s,
             "vitals": None,
             "prediction": self._prediction_snapshot(),
+            "alarms": self._alarms_snapshot(),
         }
         if v is not None:
             snap["vitals"] = {
@@ -239,6 +298,34 @@ class DashboardState:
             "level": p["risk_level"],
             "age_s": int(self._clock() - self._prediction_at),
             "timestamp": p.get("timestamp_ms"),
+        }
+
+    def _alarms_snapshot(self) -> Dict[str, Any]:
+        """Most urgent first; within a priority, unacknowledged before acknowledged."""
+
+        def urgency(alarm: Dict[str, Any]) -> Tuple[int, bool, int]:
+            acknowledged = alarm["state"] == "ACTIVE_ACKED"
+            return PRIORITY_ORDER[alarm["priority"]], acknowledged, alarm["raised_at_ms"]
+
+        age = None if self._alarms_at is None else self._clock() - self._alarms_at
+        return {
+            "available": age is not None and age <= ALARM_TIMEOUT_S,
+            "reason": self._alarms_reason,
+            "age_s": age,
+            "timeout_s": ALARM_TIMEOUT_S,
+            "items": [
+                {
+                    "alarm_id": a["alarm_id"],
+                    # An unknown condition is still an alarm: show its code.
+                    "label": CONDITION_LABELS.get(a["condition"], a["condition"].replace("_", " ")),
+                    "priority": a["priority"],
+                    "technical": a["kind"] == "technical",
+                    "state": a["state"],
+                    "patient_id": a["patient_id"],
+                    "raised_at_ms": a["raised_at_ms"],
+                }
+                for a in sorted(self._alarms, key=urgency)
+            ],
         }
 
     def health(self) -> Dict[str, Any]:

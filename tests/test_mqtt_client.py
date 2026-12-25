@@ -52,7 +52,7 @@ def test_disconnect_sets_connecting(contract, clock):
 def test_message_emits_platform_log_markers(contract, clock, raw, caplog):
     sub, st = make(contract, clock)
     caplog.set_level(logging.INFO)
-    sub._on_message(None, None, SimpleNamespace(topic="medtech/vitals/latest", payload=raw))
+    sub._on_message(None, None, SimpleNamespace(topic="medtech/vitals/latest", retain=False, payload=raw))
     text = caplog.text
     for marker in (
         "Payload received on 'medtech/vitals/latest'",
@@ -65,17 +65,21 @@ def test_message_emits_platform_log_markers(contract, clock, raw, caplog):
 
 def test_out_of_range_payload_is_dropped_and_last_state_kept(contract, clock, vitals, raw, caplog):
     sub, st = make(contract, clock)
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=raw))
+    sub._on_message(None, None, SimpleNamespace(topic="t", retain=False, payload=raw))
     good = st.snapshot()["vitals"]
     bad = dict(vitals, o2_sat=250)
     with caplog.at_level(logging.WARNING):
-        sub._on_message(None, None, SimpleNamespace(topic="t", payload=json.dumps(bad).encode()))
+        sub._on_message(
+            None, None, SimpleNamespace(topic="t", retain=False, payload=json.dumps(bad).encode())
+        )
     snap = st.snapshot()
     assert snap["status"] == CONNECTED and not st.contract_failed
     assert snap["vitals"] == good
     assert "out-of-range" in caplog.text
     # The stream keeps working afterwards.
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, hr=90)).encode()))
+    sub._on_message(
+        None, None, SimpleNamespace(topic="t", retain=False, payload=json.dumps(dict(vitals, hr=90)).encode())
+    )
     assert st.snapshot()["vitals"]["hr"] == "90"
 
 
@@ -86,15 +90,15 @@ def test_out_of_range_payload_is_dropped_and_last_state_kept(contract, clock, vi
 def test_bad_message_is_dropped_and_the_next_valid_one_is_shown(contract, clock, vitals, raw, bad):
     sub, st = make(contract, clock)
     sub._on_connect(mock.MagicMock(), None, {}, 0)
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=raw))
+    sub._on_message(None, None, SimpleNamespace(topic="t", retain=False, payload=raw))
     before = st.snapshot()["vitals"]
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=bad))
+    sub._on_message(None, None, SimpleNamespace(topic="t", retain=False, payload=bad))
     snap = st.snapshot()
     assert snap["global_error"].startswith("Telemetry error: Contract violation")
     assert snap["vitals"] == before and snap["status"] == CONNECTED
 
     after = json.dumps(dict(vitals, hr=150)).encode()
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=after))
+    sub._on_message(None, None, SimpleNamespace(topic="t", retain=False, payload=after))
     snap = st.snapshot()
     assert snap["global_error"] == "" and snap["vitals"]["hr"] == "150"
 
@@ -102,7 +106,7 @@ def test_bad_message_is_dropped_and_the_next_valid_one_is_shown(contract, clock,
 def test_nan_in_an_otherwise_valid_payload_is_rejected(contract, clock, vitals):
     sub, st = make(contract, clock)
     payload = json.dumps(dict(vitals, hr=float("nan"))).encode()
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=payload))
+    sub._on_message(None, None, SimpleNamespace(topic="t", retain=False, payload=payload))
     snap = st.snapshot()
     assert snap["vitals"] is None and "non-finite number NaN" in snap["global_error"]
 
@@ -111,7 +115,7 @@ def test_only_bad_messages_end_in_no_data(contract, clock):
     """A producer that never sends a valid payload must not look Connected."""
     sub, st = make(contract, clock)
     sub._on_connect(mock.MagicMock(), None, {}, 0)
-    sub._on_message(None, None, SimpleNamespace(topic="t", payload=b"{}"))
+    sub._on_message(None, None, SimpleNamespace(topic="t", retain=False, payload=b"{}"))
     clock.t += 26
     st.tick()
     snap = st.snapshot()
@@ -125,11 +129,15 @@ def test_version_mismatch_is_dropped_without_failing_closed(clock, vitals):
     pinned = VitalsContract(LOCAL_SCHEMA, "3.0.0")
     sub, st = make(pinned, clock)
     sub._on_message(
-        None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, version="3.0.0")).encode())
+        None,
+        None,
+        SimpleNamespace(topic="t", retain=False, payload=json.dumps(dict(vitals, version="3.0.0")).encode()),
     )
     good = st.snapshot()["vitals"]
     sub._on_message(
-        None, None, SimpleNamespace(topic="t", payload=json.dumps(dict(vitals, version="2.9.0")).encode())
+        None,
+        None,
+        SimpleNamespace(topic="t", retain=False, payload=json.dumps(dict(vitals, version="2.9.0")).encode()),
     )
     assert not st.contract_failed and st.snapshot()["vitals"] == good
     assert pinned.version_rejections == 1
