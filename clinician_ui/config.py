@@ -10,25 +10,15 @@ from typing import Dict, Mapping, Optional, Tuple
 
 from .contract_compat import pin_version_from_tag
 
-INSTALLED_PIN = Path("/usr/share/medtech/contracts/contract-pin.json")
-INSTALLED_SCHEMA = Path("/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json")
-REPO_ROOT = Path(__file__).resolve().parents[1]
-LOCAL_PIN = REPO_ROOT / "contracts" / "contract-pin.json"
-LOCAL_SCHEMA = REPO_ROOT / "contracts" / "schemas" / "vitals" / "vitals.schema.json"
-PREDICTION_SCHEMA_DIRS = (
-    Path("/usr/share/medtech/contracts/predictions"),  # device (medtech-system)
-    Path("/usr/share/medtech/contracts/schemas/predictions"),  # container image
-    REPO_ROOT / "contracts" / "schemas" / "predictions",  # checkout
-)
+# Same layout on the device (medtech-system recipe) and in the container image.
+CONTRACTS_DIR = Path("/usr/share/medtech/contracts")
+INSTALLED_PIN = CONTRACTS_DIR / "contract-pin.json"
+LOCAL_PIN = Path(__file__).resolve().parents[1] / "contracts" / "contract-pin.json"
+VITALS_SCHEMA = "vitals.schema.json"
 PREDICTION_SCHEMA = "predictions.schema.json"
 STATUS_SCHEMA = "prediction-status.schema.json"
 ALARM_STATE_SCHEMA = "alarm-state.schema.json"
 ALARM_ACK_SCHEMA = "alarm-ack.schema.json"
-ALARM_SCHEMA_DIRS = (
-    Path("/usr/share/medtech/contracts/alarms"),  # device (medtech-system)
-    Path("/usr/share/medtech/contracts/schemas/alarms"),  # container image
-    REPO_ROOT / "contracts" / "schemas" / "alarms",  # checkout
-)
 
 
 def _int(env: Mapping[str, str], key: str, default: int) -> int:
@@ -45,27 +35,13 @@ def _first_existing(*paths: Optional[Path]) -> Optional[Path]:
     return None
 
 
-def resolve_schema_path(env: Mapping[str, str]) -> Path:
-    """MEDTECH_VITALS_SCHEMA wins, then the pin's runtime/vendored paths, then defaults."""
-    explicit = env.get("MEDTECH_VITALS_SCHEMA")
-    if explicit:
-        return Path(explicit)
+def _contracts_dir(env: Mapping[str, str]) -> Path:
+    return Path(env.get("MEDTECH_CONTRACTS_DIR") or CONTRACTS_DIR)
 
-    pin_path = Path(env["MEDTECH_CONTRACT_PIN"]) if env.get("MEDTECH_CONTRACT_PIN") else None
-    pin = _first_existing(pin_path, INSTALLED_PIN, LOCAL_PIN)
-    candidates: list[Optional[Path]] = []
-    if pin is not None:
-        try:
-            consumer = json.loads(pin.read_text()).get("consumer", {})
-        except (OSError, ValueError):
-            consumer = {}
-        for key in ("runtime_schema_path", "vendored_schema_path"):
-            value = consumer.get(key)
-            if value:
-                path = Path(value)
-                candidates.append(path if path.is_absolute() else REPO_ROOT / path)
-    found = _first_existing(*candidates, LOCAL_SCHEMA, INSTALLED_SCHEMA)
-    return found if found is not None else INSTALLED_SCHEMA
+
+def resolve_schema_path(env: Mapping[str, str]) -> Path:
+    """MEDTECH_VITALS_SCHEMA wins, then the vitals schema in the contracts directory."""
+    return Path(env.get("MEDTECH_VITALS_SCHEMA") or _contracts_dir(env) / "vitals" / VITALS_SCHEMA)
 
 
 def resolve_pin_versions(env: Mapping[str, str]) -> Dict[str, str]:
@@ -77,32 +53,18 @@ def resolve_pin_versions(env: Mapping[str, str]) -> Dict[str, str]:
     pin = _first_existing(pin_path, INSTALLED_PIN, LOCAL_PIN)
     if pin is None:
         raise ValueError("contract-pin.json not found")
-    data = json.loads(pin.read_text())
-    tags = {"vitals": data.get("pin", {}).get("tag") or data.get("tag")}
-    tags["predictions"] = data.get("predictions", {}).get("tag") or tags["vitals"]
-    return {kind: pin_version_from_tag(str(tag)) for kind, tag in tags.items()}
+    version = pin_version_from_tag(str(json.loads(pin.read_text()).get("tag")))
+    return {"vitals": version, "predictions": version}
 
 
 def resolve_prediction_schema_dir(env: Mapping[str, str]) -> Path:
-    """MEDTECH_PREDICTIONS_SCHEMA_DIR wins, then the first directory holding both schemas."""
-    explicit = env.get("MEDTECH_PREDICTIONS_SCHEMA_DIR")
-    if explicit:
-        return Path(explicit)
-    for directory in PREDICTION_SCHEMA_DIRS:
-        if (directory / PREDICTION_SCHEMA).is_file() and (directory / STATUS_SCHEMA).is_file():
-            return directory
-    return PREDICTION_SCHEMA_DIRS[0]
+    """MEDTECH_PREDICTIONS_SCHEMA_DIR wins, then the contracts directory."""
+    return Path(env.get("MEDTECH_PREDICTIONS_SCHEMA_DIR") or _contracts_dir(env) / "predictions")
 
 
 def resolve_alarm_schema_dir(env: Mapping[str, str]) -> Path:
-    """MEDTECH_ALARMS_SCHEMA_DIR wins, then the first directory holding the schema."""
-    explicit = env.get("MEDTECH_ALARMS_SCHEMA_DIR")
-    if explicit:
-        return Path(explicit)
-    for directory in ALARM_SCHEMA_DIRS:
-        if (directory / ALARM_STATE_SCHEMA).is_file():
-            return directory
-    return ALARM_SCHEMA_DIRS[0]
+    """MEDTECH_ALARMS_SCHEMA_DIR wins, then the contracts directory."""
+    return Path(env.get("MEDTECH_ALARMS_SCHEMA_DIR") or _contracts_dir(env) / "alarms")
 
 
 def mqtt_credentials(env: Optional[Mapping[str, str]] = None) -> Optional[Tuple[str, str]]:

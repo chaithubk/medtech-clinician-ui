@@ -16,7 +16,7 @@ runs `.github/actions/smoke-test` against a live `medtech-vitals-publisher`.
 ```
 clinician_ui/          service package (config, contract, state, mqtt_client, server, static/)
 tests/                 pytest suite
-contracts/             copied vitals schema and contract pin (do not hand-edit)
+contracts/             contract pin (do not hand-edit)
 deploy/                systemd unit, env file and a reference Yocto recipe
 docs/design/           architecture decision records (ADR-001: Qt → web UI)
 Dockerfile             runtime image published to GHCR by release.yml

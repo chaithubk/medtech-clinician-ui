@@ -20,12 +20,13 @@ mosquitto ──► clinician_ui.mqtt_client ──► contract (fastjsonschema,
 
 ```bash
 pip install -e '.[dev]'
+export MEDTECH_CONTRACTS_DIR="$(python3 scripts/contract_schemas.py)"   # message schemas, downloaded once
 mosquitto -d                                    # or point MQTT_BROKER at an existing broker
 MQTT_BROKER=localhost UI_HTTP_BIND=0.0.0.0 python3 -m clinician_ui
 # open http://localhost:8080
 ```
 
-Send a test reading (any payload that satisfies `contracts/schemas/vitals/vitals.schema.json`):
+Send a test reading (any payload that satisfies the pinned vitals schema):
 
 ```bash
 mosquitto_pub -t medtech/vitals/latest -f tests/fixtures/vitals.json

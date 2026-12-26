@@ -21,3 +21,6 @@ dist/
 # Ignore screenshots
 *.png
 *.log
+
+# Schemas downloaded from medtech-telemetry-contract
+.contract-schemas/

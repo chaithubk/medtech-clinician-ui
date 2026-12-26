@@ -1,4 +1,4 @@
-"""Telemetry contract validation against vendored JSON Schemas (fail closed).
+"""Telemetry contract validation against the pinned JSON Schemas (fail closed).
 
 Uses fastjsonschema (pure Python, draft-04/06/07). jsonschema >= 4.18 pulls
 rpds-py (Rust), which forces a Rust toolchain build into the device image.
@@ -45,7 +45,7 @@ class OutOfRangeError(ContractError):
 
 
 class SchemaContract:
-    """One payload type validated against one vendored JSON Schema."""
+    """One payload type validated against one JSON Schema."""
 
     kind = "telemetry"
 

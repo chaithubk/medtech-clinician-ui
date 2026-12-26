@@ -1,9 +1,9 @@
-name: Vendor Contract Update
-description: Resolve upstream telemetry contract tag, vendor schema, update pin metadata, and open/update a PR.
+name: Contract Update
+description: Resolve upstream telemetry contract tag, update the pin, and open/update a PR.
 
 inputs:
   tag:
-    description: Contract repo tag to vendor. Leave empty to auto-resolve latest release/tag.
+    description: Contract repo tag to pin. Leave empty to auto-resolve latest release/tag.
     required: false
     default: ""
   github-token:
@@ -21,7 +21,7 @@ outputs:
     description: Compatibility classification (breaking/minor/patch/unknown).
     value: ${{ steps.pin.outputs.classification }}
   changed:
-    description: Whether vendoring changed files.
+    description: Whether the update changed files.
     value: ${{ steps.changes.outputs.changed }}
 
 runs:
@@ -34,11 +34,6 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         bash .github/scripts/resolve_contract_ref.sh "${{ inputs.tag }}"
-
-    - name: Download canonical schema
-      shell: bash
-      run: |
-        bash .github/scripts/download_vitals_schema.sh "${{ steps.resolve.outputs.tag }}"
 
     - name: Update contract pin metadata
       id: pin

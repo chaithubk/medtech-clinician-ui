@@ -1,20 +1,19 @@
 """Alarm list: what the screen may claim, and when."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 
 from clinician_ui import __main__ as entry
-from clinician_ui.config import ALARM_STATE_SCHEMA, LOCAL_PIN, Settings, resolve_alarm_schema_dir
+from clinician_ui.config import ALARM_STATE_SCHEMA, Settings
 from clinician_ui.contract import AlarmStateContract
 from clinician_ui.mqtt_client import VitalsSubscriber
 from clinician_ui.state import DashboardState
+from tests.conftest import SCHEMA_DIR as SCHEMAS
 
-ROOT = Path(__file__).resolve().parents[1]
-SCHEMA_DIR = ROOT / "contracts" / "schemas" / "alarms"
+SCHEMA_DIR = SCHEMAS / "alarms"
 TOPIC = "medtech/alarms/state"
 
 
@@ -151,17 +150,3 @@ def test_message_is_ignored_without_a_schema(contract, clock):
     st = DashboardState(25000, clock=clock)
     VitalsSubscriber(Settings.from_env({}), contract, st).handle_payload(TOPIC, message())
     assert st.snapshot()["alarms"]["available"] is False
-
-
-def test_schema_dir_defaults(monkeypatch, tmp_path):
-    from clinician_ui import config
-
-    assert resolve_alarm_schema_dir({}) == SCHEMA_DIR
-    monkeypatch.setattr(config, "ALARM_SCHEMA_DIRS", (tmp_path,))
-    assert resolve_alarm_schema_dir({}) == tmp_path
-
-
-def test_pin_names_the_vendored_schema():
-    pin = json.loads(LOCAL_PIN.read_text())["alarms"]
-    assert "tag" not in pin  # one pin for every schema
-    assert (ROOT / pin["schemas"][TOPIC]).is_file()

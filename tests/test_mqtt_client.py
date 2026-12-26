@@ -123,10 +123,10 @@ def test_only_bad_messages_end_in_no_data(contract, clock):
 
 
 def test_version_mismatch_is_dropped_without_failing_closed(clock, vitals):
-    from clinician_ui.config import LOCAL_SCHEMA
     from clinician_ui.contract import VitalsContract
+    from tests.conftest import VITALS_SCHEMA
 
-    pinned = VitalsContract(LOCAL_SCHEMA, "3.0.0")
+    pinned = VitalsContract(VITALS_SCHEMA, "3.0.0")
     sub, st = make(pinned, clock)
     sub._on_message(
         None,

@@ -10,16 +10,15 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 git checkout -B "${BRANCH}"
-git add contracts/schemas/vitals/vitals.schema.json contracts/schemas/predictions contracts/schemas/alarms contracts/contract-pin.json clinician_ui/contract_compat.py tests/vectors/version-compat.json
+OLD_COMMIT="$(git show HEAD:contracts/contract-pin.json | jq -r .commit_sha)"
+git add contracts/contract-pin.json clinician_ui/contract_compat.py tests/vectors/version-compat.json
 
 if git diff --cached --quiet; then
   echo "No staged changes to commit."
   exit 0
 fi
 
-git commit -m "chore: vendor telemetry contract ${TAG}" \
-  -m "- Updated contracts/schemas/vitals/vitals.schema.json" \
-  -m "- Updated contracts/schemas/predictions and contracts/schemas/alarms from the same tag" \
+git commit -m "chore: update telemetry contract to ${TAG}" \
   -m "- Updated contracts/contract-pin.json" \
   -m "- Pinned to ${TAG} (${COMMIT})"
 
@@ -32,7 +31,7 @@ PR_NUMBER=$(gh pr list --head "${BRANCH}" --base main --state open --json number
 PR_BODY=$(cat <<EOF
 ## Automated contract update
 
-Vendored schema from [chaithubk/medtech-telemetry-contract@${TAG}](https://github.com/chaithubk/medtech-telemetry-contract/releases/tag/${TAG}).
+Pins [chaithubk/medtech-telemetry-contract@${TAG}](https://github.com/chaithubk/medtech-telemetry-contract/releases/tag/${TAG}).
 
 | Field | Value |
 |---|---|
@@ -41,7 +40,7 @@ Vendored schema from [chaithubk/medtech-telemetry-contract@${TAG}](https://githu
 | Compatibility classification | ${CLASSIFICATION} |
 
 ### Review checklist
-- [ ] Review schema diff in contracts/schemas/vitals/vitals.schema.json
+- [ ] Review the schema changes: https://github.com/chaithubk/medtech-telemetry-contract/compare/${OLD_COMMIT}...${COMMIT}
 - [ ] Review metadata diff in contracts/contract-pin.json
 - [ ] Verify CI passes
 - [ ] For breaking changes, complete migration checklist before merge
@@ -49,7 +48,7 @@ EOF
 )
 
 if [[ -n "${PR_NUMBER}" ]]; then
-  gh pr edit "${PR_NUMBER}" --title "chore: vendor telemetry contract ${TAG}" --body "${PR_BODY}"
+  gh pr edit "${PR_NUMBER}" --title "chore: update telemetry contract to ${TAG}" --body "${PR_BODY}"
 else
-  gh pr create --title "chore: vendor telemetry contract ${TAG}" --body "${PR_BODY}" --base main --head "${BRANCH}"
+  gh pr create --title "chore: update telemetry contract to ${TAG}" --body "${PR_BODY}" --base main --head "${BRANCH}"
 fi

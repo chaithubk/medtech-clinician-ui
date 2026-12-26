@@ -8,23 +8,13 @@ The app subscribes to `medtech/vitals/latest` (`MQTT_TOPIC_VITALS`), plus `medte
 
 **Contract source of truth:** [chaithubk/medtech-telemetry-contract](https://github.com/chaithubk/medtech-telemetry-contract)  
 **Structured pin metadata:** [`contracts/contract-pin.json`](../contracts/contract-pin.json)  
-**Copied schema (canonical path):** [`contracts/schemas/vitals/vitals.schema.json`](../contracts/schemas/vitals/vitals.schema.json)
 
-The pin metadata includes canonical orchestration keys used by the platform:
-- `contract_repo`
-- `tag`
-- `commit_sha`
-- `schema_path`
-- `local_schema`
-- `compatibility.classification`
+This repo keeps no copy of the schemas. See [`contracts/README.md`](../contracts/README.md) for
+how they reach tests, images and the device, and how to update the pin.
 
-Update workflow: modify the copied schema and `contracts/contract-pin.json` together,
-then run `tools/check_ci.sh`. See `contracts/README.md` for the full procedure.
-
-Runtime schema path resolution:
-- `MEDTECH_VITALS_SCHEMA` (if set)
-- else `consumer.runtime_schema_path` from `MEDTECH_CONTRACT_PIN` (default `/usr/share/medtech/contracts/contract-pin.json`)
-- fallback: `/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json`
+The app reads them from `MEDTECH_CONTRACTS_DIR` (default `/usr/share/medtech/contracts`).
+`MEDTECH_VITALS_SCHEMA`, `MEDTECH_PREDICTIONS_SCHEMA_DIR` and `MEDTECH_ALARMS_SCHEMA_DIR`
+override single locations, see [configuration.md](configuration.md).
 
 **Version rule (ADR 0003):** `clinician_ui/contract_compat.py` (copied unchanged from the contract repo's `helpers/python/`, vectors in `tests/vectors/`) checks `version` against the pin before schema validation. Other MAJOR or a non-`M.N.P` version: the payload is dropped, logged and counted, the last valid state is kept and the stream does not fail closed. Newer MINOR: warning, unknown top-level fields stripped, then validated. At or below the pin an unknown field is still a contract violation. Each release declares its contract in the `org.medtech.contract.version` image label and a `Contract:` release-notes line; a contract MAJOR change is a service MAJOR bump.
 

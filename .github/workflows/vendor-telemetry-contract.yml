@@ -1,4 +1,4 @@
-name: Vendor Telemetry Contract
+name: Update Telemetry Contract
 
 on:
   repository_dispatch:
@@ -7,14 +7,14 @@ on:
     inputs:
       tag:
         description: >
-          Contract repo tag to vendor (e.g. v2.1.0).
+          Contract repo tag to pin (e.g. v2.1.0).
           Leave blank to use the latest published tag automatically.
         required: false
         default: ""
   workflow_call:
     inputs:
       tag:
-        description: Contract repo tag to vendor.
+        description: Contract repo tag to pin.
         required: false
         type: string
 
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   vendor:
-    name: Vendor schema and open PR
+    name: Open contract update PR
     runs-on: ubuntu-latest
 
     steps:
@@ -32,7 +32,7 @@ jobs:
         with:
           token: ${{ secrets.CD_PAT || secrets.GITHUB_TOKEN }}
 
-      - name: Vendor contract update
+      - name: Update the contract pin
         uses: ./.github/actions/vendor-contract-update
         with:
           tag: ${{ inputs.tag || github.event.inputs.tag || github.event.client_payload.tag }}

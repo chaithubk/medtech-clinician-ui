@@ -3,8 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from clinician_ui.config import LOCAL_SCHEMA
 from clinician_ui.contract import VitalsContract
+from scripts import contract_schemas
+
+SCHEMA_DIR = contract_schemas.cached()
+VITALS_SCHEMA = SCHEMA_DIR / "vitals" / "vitals.schema.json"
 
 
 class FakeClock:
@@ -22,7 +25,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def contract() -> VitalsContract:
-    return VitalsContract(LOCAL_SCHEMA)
+    return VitalsContract(VITALS_SCHEMA)
 
 
 @pytest.fixture
@@ -60,5 +63,5 @@ def raw(vitals: dict) -> bytes:
 @pytest.fixture
 def schema_copy(tmp_path: Path) -> Path:
     target = tmp_path / "vitals.schema.json"
-    target.write_text(LOCAL_SCHEMA.read_text())
+    target.write_text(VITALS_SCHEMA.read_text())
     return target

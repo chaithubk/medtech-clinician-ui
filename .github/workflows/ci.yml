@@ -30,6 +30,11 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install "fastjsonschema>=2.18,<3" "jsonschema>=4" pytest pytest-cov
+      - name: Cache the contract schemas
+        uses: actions/cache@v4
+        with:
+          path: .contract-schemas
+          key: contract-schemas-${{ hashFiles('contracts/contract-pin.json') }}
       # 1.6.1 is what meta-medtech ships on the device image; 2.x is current upstream.
       - name: Tests on paho-mqtt 1.6.1 (device image)
         run: pip install "paho-mqtt==1.6.1" && pytest --cov=clinician_ui --cov-fail-under=80
