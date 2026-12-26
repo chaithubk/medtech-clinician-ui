@@ -2,43 +2,17 @@
   "contract_repo": "chaithubk/medtech-telemetry-contract",
   "tag": "v3.1.0",
   "commit_sha": "ddd42db074e551ee05deb379f9f77538ff0fd9a3",
-  "schema_path": "schemas/vitals/vitals.schema.json",
-  "local_schema": "contracts/schemas/vitals/vitals.schema.json",
+  "schemas": {
+    "medtech/vitals/latest": "schemas/vitals/vitals.schema.json",
+    "medtech/predictions/sepsis": "schemas/predictions/predictions.schema.json",
+    "medtech/predictions/status": "schemas/predictions/prediction-status.schema.json",
+    "medtech/alarms/state": "schemas/alarms/alarm-state.schema.json",
+    "medtech/alarms/ack": "schemas/alarms/alarm-ack.schema.json"
+  },
   "synced_at_utc": "2026-12-24T19:25:22Z",
-  "contract": "vitals",
-  "source": {
-    "repository": "https://github.com/chaithubk/medtech-telemetry-contract",
-    "schema_path": "schemas/vitals/vitals.schema.json"
-  },
-  "pin": {
-    "tag": "v3.1.0",
-    "upstream_commit": "ddd42db074e551ee05deb379f9f77538ff0fd9a3",
-    "schema_revision": "sha256:db6176334b998eb9dc6f3841cdec9407e7fd564cb3a69910e5d8fbb946b7e288"
-  },
   "compatibility": {
     "classification": "minor",
     "breaking": false,
-    "source": "semver",
-    "change_type": "non-breaking",
-    "notes": "Automated vendored update to v3.1.0."
-  },
-  "consumer": {
-    "vendored_schema_path": "contracts/schemas/vitals/vitals.schema.json",
-    "runtime_schema_path": "/usr/share/medtech/contracts/schemas/vitals/vitals.schema.json",
-    "expected_payload_version": "3.1.0"
-  },
-  "predictions": {
-    "schemas": {
-      "medtech/predictions/sepsis": "contracts/schemas/predictions/predictions.schema.json",
-      "medtech/predictions/status": "contracts/schemas/predictions/prediction-status.schema.json"
-    },
-    "runtime_schema_dir": "/usr/share/medtech/contracts/predictions"
-  },
-  "alarms": {
-    "schemas": {
-      "medtech/alarms/state": "contracts/schemas/alarms/alarm-state.schema.json",
-      "medtech/alarms/ack": "contracts/schemas/alarms/alarm-ack.schema.json"
-    },
-    "runtime_schema_dir": "/usr/share/medtech/contracts/alarms"
+    "source": "semver"
   }
 }

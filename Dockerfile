@@ -1,11 +1,16 @@
+# The schemas come from medtech-telemetry-contract at the commit in contract-pin.json.
+FROM python:3.11-slim AS contract
+WORKDIR /contract
+COPY scripts/contract_schemas.py scripts/
+COPY contracts/contract-pin.json contracts/
+RUN python scripts/contract_schemas.py /schemas
+
 FROM python:3.11-slim
 WORKDIR /opt/medtech/clinician-ui
 RUN pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3"
 COPY clinician_ui ./clinician_ui
-COPY contracts/contract-pin.json /usr/share/medtech/contracts/contract-pin.json
-COPY contracts/schemas/vitals/vitals.schema.json /usr/share/medtech/contracts/schemas/vitals/vitals.schema.json
-COPY contracts/schemas/predictions/ /usr/share/medtech/contracts/schemas/predictions/
-COPY contracts/schemas/alarms/ /usr/share/medtech/contracts/schemas/alarms/
+COPY --from=contract /schemas/ /usr/share/medtech/contracts/
+COPY contracts/contract-pin.json /usr/share/medtech/contracts/
 ENV UI_HTTP_BIND=0.0.0.0 UI_HTTP_PORT=8080 PYTHONUNBUFFERED=1
 EXPOSE 8080
 USER nobody

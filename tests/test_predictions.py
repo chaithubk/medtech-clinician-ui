@@ -1,7 +1,6 @@
 """Sepsis risk display follows the prediction contract (telemetry-contract v2.2.0)."""
 
 import json
-from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -9,17 +8,15 @@ import pytest
 from clinician_ui import __main__ as entry
 from clinician_ui.config import (
     PREDICTION_SCHEMA,
-    PREDICTION_SCHEMA_DIRS,
     STATUS_SCHEMA,
     Settings,
-    resolve_prediction_schema_dir,
 )
 from clinician_ui.contract import ContractError, PredictionContract, PredictionStatusContract
 from clinician_ui.mqtt_client import VitalsSubscriber
 from clinician_ui.state import CONNECTED, DashboardState
+from tests.conftest import SCHEMA_DIR as SCHEMAS
 
-SCHEMA_DIR = Path(__file__).resolve().parents[1] / "contracts" / "schemas" / "predictions"
-PIN = Path(__file__).resolve().parents[1] / "contracts" / "contract-pin.json"
+SCHEMA_DIR = SCHEMAS / "predictions"
 PREDICTION = {
     "version": "2.2.0",
     "patient_id": "patient-001",
@@ -53,13 +50,6 @@ def sub(contract, clock, vitals):
     s._client = mock.MagicMock()
     st.on_vitals({**vitals, "patient_id": PREDICTION["patient_id"]})
     return s, st
-
-
-def test_pin_records_prediction_contract():
-    pin = json.loads(PIN.read_text())["predictions"]
-    assert "tag" not in pin  # one contract pin: predictions follow the top-level tag
-    for path in pin["schemas"].values():
-        assert (PIN.parents[1] / path).is_file()
 
 
 def test_connect_subscribes_to_prediction_topics(sub):
@@ -134,14 +124,6 @@ def test_predictions_ignored_without_contracts(contract, clock):
     assert st.snapshot()["prediction"]["available"] is False
 
 
-def test_schema_dir_resolution(tmp_path):
-    assert resolve_prediction_schema_dir({"MEDTECH_PREDICTIONS_SCHEMA_DIR": str(tmp_path)}) == tmp_path
-    assert resolve_prediction_schema_dir({}) == SCHEMA_DIR
-    with mock.patch("clinician_ui.config.PREDICTION_SCHEMA_DIRS", (tmp_path,)):
-        assert resolve_prediction_schema_dir({}) == tmp_path
-    assert SCHEMA_DIR in PREDICTION_SCHEMA_DIRS
-
-
 def test_missing_schemas_disable_predictions_only(tmp_path, clock):
     st = DashboardState(25000, clock=clock)
     settings = Settings.from_env({"MEDTECH_PREDICTIONS_SCHEMA_DIR": str(tmp_path)})
@@ -151,8 +133,9 @@ def test_missing_schemas_disable_predictions_only(tmp_path, clock):
 
 
 def test_load_prediction_contracts(clock):
+    settings = Settings.from_env({"MEDTECH_CONTRACTS_DIR": str(SCHEMAS)})
     st = DashboardState(25000, clock=clock)
-    prediction, stat = entry._load_prediction_contracts(Settings.from_env({}), st, "2.2.0")
+    prediction, stat = entry._load_prediction_contracts(settings, st, "2.2.0")
     assert isinstance(prediction, PredictionContract)
     assert isinstance(stat, PredictionStatusContract)
     with pytest.raises(ContractError):

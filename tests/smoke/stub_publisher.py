@@ -1,6 +1,6 @@
 """Contract-fixture vitals publisher for the image smoke test.
 
-Replays tests/fixtures/vitals.json (validated against the vendored contract by
+Replays tests/fixtures/vitals.json (validated against the pinned contract by
 tests/test_contract.py) on medtech/vitals/latest, so the smoke test depends only on
 this repo's pinned contract and never on another service image. The payload `version` is
 stamped from contracts/contract-pin.json so it follows the pin (ADR 0003).

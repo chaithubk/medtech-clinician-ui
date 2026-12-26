@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from clinician_ui.config import LOCAL_SCHEMA
 from clinician_ui.contract import ContractError, OutOfRangeError, VersionMismatchError, VitalsContract
+from tests.conftest import VITALS_SCHEMA
 
 
 def test_valid_payload_parses(contract, raw, vitals):
@@ -118,7 +118,7 @@ def test_version_vectors(case):
 @pytest.fixture
 def pinned(vitals):
     vitals["version"] = "3.0.0"
-    return VitalsContract(LOCAL_SCHEMA, "3.0.0")
+    return VitalsContract(VITALS_SCHEMA, "3.0.0")
 
 
 def test_pin_versions_come_from_the_local_pin():
@@ -126,8 +126,21 @@ def test_pin_versions_come_from_the_local_pin():
 
     pins = resolve_pin_versions({})
     pin = json.loads((Path(__file__).parent.parent / "contracts" / "contract-pin.json").read_text())
-    assert pins["vitals"] == pin["pin"]["tag"].lstrip("v")
+    assert pins["vitals"] == pin["tag"].lstrip("v")
     assert pins["predictions"].count(".") == 2
+
+
+def test_pin_names_every_schema_and_the_repo_keeps_no_copy():
+    contracts = Path(__file__).parent.parent / "contracts"
+    pin = json.loads((contracts / "contract-pin.json").read_text())
+    assert set(pin["schemas"]) == {
+        "medtech/vitals/latest",
+        "medtech/predictions/sepsis",
+        "medtech/predictions/status",
+        "medtech/alarms/state",
+        "medtech/alarms/ack",
+    }
+    assert [p.name for p in contracts.rglob("*.json")] == ["contract-pin.json"]
 
 
 def test_other_major_is_rejected_and_counted(pinned, vitals):

@@ -11,16 +11,17 @@ Moved from the root README.
 | `MQTT_TOPIC_VITALS` | `medtech/vitals/latest` | Topic to subscribe to (subscribe only) |
 | `MQTT_TOPIC_PREDICTIONS` | `medtech/predictions/sepsis` | Sepsis prediction topic |
 | `MQTT_TOPIC_STATUS` | `medtech/predictions/status` | Retained edge model status topic |
-| `MEDTECH_PREDICTIONS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/predictions`, `/usr/share/medtech/contracts/schemas/predictions`, `contracts/schemas/predictions` | Directory holding the two prediction schemas |
+| `MEDTECH_PREDICTIONS_SCHEMA_DIR` | `predictions` in the contracts directory | Directory holding the two prediction schemas |
 | `MQTT_TOPIC_ALARM_STATE` | `medtech/alarms/state` | Alarm list written by edge-analytics |
 | `MQTT_TOPIC_ALARM_ACK` | `medtech/alarms/ack` | Acknowledgement requests, the only topic the dashboard writes |
 | `UI_USERS_FILE` | none | Users who may acknowledge alarms, see [Acknowledging](#acknowledging). Without it nobody can sign in |
-| `MEDTECH_ALARMS_SCHEMA_DIR` | first of `/usr/share/medtech/contracts/alarms`, `/usr/share/medtech/contracts/schemas/alarms`, `contracts/schemas/alarms` | Directory holding the alarm state and acknowledgement schemas |
+| `MEDTECH_ALARMS_SCHEMA_DIR` | `alarms` in the contracts directory | Directory holding the alarm state and acknowledgement schemas |
 | `MQTT_QOS` | `1` | MQTT QoS level |
 | `STATUS_UPDATE_INTERVAL_MS` | `1000` | Stale-check interval |
 | `DATA_STALE_TIMEOUT_MS` | `5000` | Time without a reading before "Stale Data"; must exceed the publisher interval |
-| `MEDTECH_VITALS_SCHEMA` | from contract pin | Runtime schema path |
-| `MEDTECH_CONTRACT_PIN` | `/usr/share/medtech/contracts/contract-pin.json` | Contract pin used to locate the schema |
+| `MEDTECH_CONTRACTS_DIR` | `/usr/share/medtech/contracts` | Contracts directory: holds `vitals/`, `predictions/` and `alarms/` |
+| `MEDTECH_VITALS_SCHEMA` | `vitals/vitals.schema.json` in the contracts directory | Vitals schema path |
+| `MEDTECH_CONTRACT_PIN` | `/usr/share/medtech/contracts/contract-pin.json` | Contract pin, gives the accepted contract version |
 | `UI_HTTP_BIND` | `127.0.0.1` | HTTP bind address; deployments set `0.0.0.0` |
 | `UI_HTTP_PORT` | `8080` | HTTP port |
 | `LOGLEVEL` | `INFO` | Python log level |

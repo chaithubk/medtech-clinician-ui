@@ -1,7 +1,13 @@
-import json
 from pathlib import Path
 
-from clinician_ui.config import LOCAL_SCHEMA, Settings, resolve_schema_path
+import pytest
+
+from clinician_ui.config import (
+    Settings,
+    resolve_alarm_schema_dir,
+    resolve_prediction_schema_dir,
+    resolve_schema_path,
+)
 
 
 def test_defaults():
@@ -27,13 +33,20 @@ def test_explicit_schema_wins():
     assert resolve_schema_path({"MEDTECH_VITALS_SCHEMA": "/x/y.json"}) == Path("/x/y.json")
 
 
-def test_pin_runtime_path_used(tmp_path, schema_copy):
-    pin = tmp_path / "pin.json"
-    pin.write_text(json.dumps({"consumer": {"runtime_schema_path": str(schema_copy)}}))
-    assert resolve_schema_path({"MEDTECH_CONTRACT_PIN": str(pin)}) == schema_copy
+@pytest.mark.parametrize(
+    "env,root", [({}, "/usr/share/medtech/contracts"), ({"MEDTECH_CONTRACTS_DIR": "/c"}, "/c")]
+)
+def test_all_schemas_come_from_one_directory(env, root):
+    assert resolve_schema_path(env) == Path(root, "vitals", "vitals.schema.json")
+    assert resolve_prediction_schema_dir(env) == Path(root, "predictions")
+    assert resolve_alarm_schema_dir(env) == Path(root, "alarms")
 
 
-def test_unreadable_pin_falls_back(tmp_path):
-    pin = tmp_path / "pin.json"
-    pin.write_text("{broken")
-    assert resolve_schema_path({"MEDTECH_CONTRACT_PIN": str(pin)}) == LOCAL_SCHEMA
+def test_explicit_schema_dirs_win():
+    env = {
+        "MEDTECH_CONTRACTS_DIR": "/c",
+        "MEDTECH_PREDICTIONS_SCHEMA_DIR": "/p",
+        "MEDTECH_ALARMS_SCHEMA_DIR": "/a",
+    }
+    assert resolve_prediction_schema_dir(env) == Path("/p")
+    assert resolve_alarm_schema_dir(env) == Path("/a")
