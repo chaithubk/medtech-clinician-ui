@@ -43,6 +43,7 @@ runs:
         COMMIT: ${{ steps.resolve.outputs.commit }}
       run: |
         python3 .github/scripts/update_contract_pin.py
+        python3 scripts/contract_schemas.py --update-hashes
 
     - name: Vendor shared version helper (no-op until the tag ships helpers/)
       env:

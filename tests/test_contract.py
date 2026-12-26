@@ -140,6 +140,7 @@ def test_pin_names_every_schema_and_the_repo_keeps_no_copy():
         "medtech/alarms/state",
         "medtech/alarms/ack",
     }
+    assert set(pin["sha256"]) == set(pin["schemas"].values())
     assert [p.name for p in contracts.rglob("*.json")] == ["contract-pin.json"]
 
 
