@@ -11,6 +11,12 @@ bash tools/check_ci.sh   # black, flake8, mypy, secrets, bandit, pytest (80% cov
 CI runs the tests on paho-mqtt 1.6.1 (the device image) and 2.x, then builds the container and
 runs `.github/actions/smoke-test` against a live `medtech-vitals-publisher`.
 
+## SBOM
+
+Each GitHub release has `medtech-clinician-ui-<version>.spdx.json` attached: an SPDX 2.2 list of every package
+in the image, with the image digest. `.github/actions/generate-sbom` writes it, and CI runs the same
+action on every pull request (artifact `sbom`).
+
 ## Project structure
 
 ```
