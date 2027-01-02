@@ -7,7 +7,10 @@ RUN python scripts/contract_schemas.py /schemas
 
 FROM python:3.11-slim
 WORKDIR /opt/medtech/clinician-ui
-RUN pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3"
+# setuptools and wheel only build packages, and carry known vulnerabilities.
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3" \
+    && pip uninstall -y setuptools wheel
 COPY clinician_ui ./clinician_ui
 COPY --from=contract /schemas/ /usr/share/medtech/contracts/
 COPY contracts/contract-pin.json /usr/share/medtech/contracts/
