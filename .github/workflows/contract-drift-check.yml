@@ -42,7 +42,7 @@ jobs:
       - name: Resolve target tag (dispatch first, otherwise latest)
         id: target
         env:
-          GH_TOKEN: ${{ secrets.CD_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
           DISPATCH_TAG: ${{ github.event.client_payload.tag }}
         run: bash .github/scripts/resolve_contract_ref.sh "${DISPATCH_TAG}"
 
@@ -78,7 +78,7 @@ jobs:
       - name: Compare helper and vectors with the pinned contract tag
         # No-op until the pinned tag ships helpers/.
         env:
-          GH_TOKEN: ${{ secrets.CD_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG="$(jq -r '.tag' contracts/contract-pin.json)"
           bash .github/scripts/contract_helper_sync.sh verify "$TAG" clinician_ui/contract_compat.py tests/vectors/version-compat.json

@@ -103,13 +103,16 @@ jobs:
       - name: Set up Python environment
         uses: ./.github/actions/setup-python-env
         with:
-          packages: bandit
+          packages: bandit pip-audit
 
       - name: Check for hardcoded secrets
         run: bash .github/scripts/check_secrets.sh
 
       - name: Static security analysis (bandit)
         run: bandit -q -r clinician_ui -ll
+
+      - name: Dependency audit (pip-audit)
+        run: pip-audit .
 
   image-test:
     name: Image test
