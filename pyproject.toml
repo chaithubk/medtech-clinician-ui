@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "medtech-clinician-ui-web"
 version = "0.1.0"
 description = "Clinician dashboard: MQTT subscriber with HTTP/SSE web front end"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 # Matches what the device image ships for vitals-publisher (paho 1.6.1, fastjsonschema).
 dependencies = ["paho-mqtt>=1.6,<3", "fastjsonschema>=2.18,<3"]
 

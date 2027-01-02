@@ -1,16 +1,14 @@
 # The schemas come from medtech-telemetry-contract at the commit in contract-pin.json.
-FROM python:3.11-slim AS contract
+FROM python:3.14-slim AS contract
 WORKDIR /contract
 COPY scripts/contract_schemas.py scripts/
 COPY contracts/contract-pin.json contracts/
 RUN python scripts/contract_schemas.py /schemas
 
-FROM python:3.11-slim
+FROM python:3.14-slim
 WORKDIR /opt/medtech/clinician-ui
-# setuptools and wheel only build packages, and carry known vulnerabilities.
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3" \
-    && pip uninstall -y setuptools wheel
+    && pip install --no-cache-dir "paho-mqtt>=1.6,<2" "fastjsonschema>=2.18,<3"
 COPY clinician_ui ./clinician_ui
 COPY --from=contract /schemas/ /usr/share/medtech/contracts/
 COPY contracts/contract-pin.json /usr/share/medtech/contracts/
