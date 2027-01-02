@@ -1,8 +1,8 @@
 name: Update Telemetry Contract
 
+# Pins a contract tag in contracts/contract-pin.json and opens the update PR.
+# Called by contract-drift-check.yml (which owns the release dispatch) or run by hand.
 on:
-  repository_dispatch:
-    types: [contract-release-published]
   workflow_dispatch:
     inputs:
       tag:
@@ -19,21 +19,29 @@ on:
         type: string
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+concurrency:
+  group: vendor-telemetry-contract
+  cancel-in-progress: false
 
 jobs:
   vendor:
     name: Open contract update PR
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write      # push the update branch
+      pull-requests: write # open or edit the update PR
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Credentials stay on the checkout: this job pushes the update branch.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.CD_PAT || secrets.GITHUB_TOKEN }}
 
-      - name: Update the contract pin
+      - name: Update the contract pin and open the PR
         uses: ./.github/actions/vendor-contract-update
         with:
-          tag: ${{ inputs.tag || github.event.inputs.tag || github.event.client_payload.tag }}
+          tag: ${{ inputs.tag }}
           github-token: ${{ secrets.CD_PAT || secrets.GITHUB_TOKEN }}

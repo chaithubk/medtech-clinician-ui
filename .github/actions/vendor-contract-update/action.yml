@@ -32,8 +32,8 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-      run: |
-        bash .github/scripts/resolve_contract_ref.sh "${{ inputs.tag }}"
+        INPUT_TAG: ${{ inputs.tag }}
+      run: bash .github/scripts/resolve_contract_ref.sh "${INPUT_TAG}"
 
     - name: Update contract pin metadata
       id: pin
@@ -46,11 +46,12 @@ runs:
         python3 scripts/contract_schemas.py --update-hashes
 
     - name: Vendor shared version helper (no-op until the tag ships helpers/)
+      shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-      shell: bash
+        TAG: ${{ steps.resolve.outputs.tag }}
       run: |
-        bash .github/scripts/contract_helper_sync.sh fetch "${{ steps.resolve.outputs.tag }}" clinician_ui/contract_compat.py tests/vectors/version-compat.json
+        bash .github/scripts/contract_helper_sync.sh fetch "${TAG}" clinician_ui/contract_compat.py tests/vectors/version-compat.json
 
     - name: Check for changes
       id: changes
